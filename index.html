@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Trouble at the Gate, versie 1.0, 20 december 2026 -->
+<!-- Trouble at the Gate, versie 1.1, 20 december 2026 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -24,7 +24,7 @@
     HOOFDSTUK 4    De weg
     HOOFDSTUK 5    Het potje: goud, golven, bouwen, winnen
     HOOFDSTUK 6    Het gevecht: lopen, schieten, branden, soldaten
-    HOOFDSTUK 7    Geluid
+    HOOFDSTUK 7    Geluid en muziek
     HOOFDSTUK 8    Tekenen: de kaart en het kasteel
     HOOFDSTUK 9    Tekenen: torens
     HOOFDSTUK 10   Tekenen: vijanden en soldaten
@@ -84,10 +84,11 @@ body{position:fixed; inset:0; display:flex; flex-direction:column; color:var(--i
 
 /* Het lint dat verschijnt als het spel op pauze staat */
 #pauzelint{position:absolute; top:10px; left:50%; transform:translateX(-50%); width:min(94%,350px); z-index:3;
-  display:flex; align-items:center; gap:8px; padding:8px 8px 8px 14px;
+  display:flex; align-items:center; gap:6px; padding:6px 6px 6px 12px;
   background:var(--perkament); border:2px solid var(--inkt); border-radius:6px; font-size:14px; line-height:1.3}
 #pauzelint b{display:block; font:700 24px/1 var(--sier)}
 #pauzelint div:first-child{flex:1}
+#pauzelint .knop{padding:4px 7px; font-size:20px}
 
 /* ---------- De keuzekring rond een bouwplek ---------- */
 .keuze{position:absolute; z-index:2; width:70px; height:70px; margin:-35px 0 0 -35px; border-radius:50%;
@@ -169,7 +170,8 @@ body{position:fixed; inset:0; display:flex; flex-direction:column; color:var(--i
   <div id="heraut" class="lint" role="status"></div>
   <div id="pauzelint" hidden>
     <div><b>Paused</b>You can still build.</div>
-    <div id="geluidknop" class="knop" role="button" tabindex="0"></div>
+    <div id="geluidknop" class="knop" role="button" tabindex="0">Sound<small id="geluidStand"></small></div>
+    <div id="muziekknop" class="knop" role="button" tabindex="0">Music<small id="muziekStand"></small></div>
     <div id="menu" class="knop" role="button" tabindex="0">Menu</div>
   </div>
 </div>
@@ -193,7 +195,7 @@ body{position:fixed; inset:0; display:flex; flex-direction:column; color:var(--i
    een bereik van 90 is bijvoorbeeld een kwart van de breedte.
    ==================================================================== */
 
-const VERSIE = "1.0";
+const VERSIE = "1.1";
 
 // --- Het potje ---
 const START = {
@@ -201,6 +203,7 @@ const START = {
   goudPerGolf: 65,        // vast bedrag na elke golf (G1)
   vroegGoud: 20,          // extra goud als je de volgende golf te vroeg oproept (V7)
   terugbetaling: 0.7,     // verkopen na het begin van een golf: 0.7 is 70% terug (T7)
+  herstel: 50,            // golf overdoen: dwergen herstellen de poort tot minstens dit getal (1.1, Q7)
   kroon2: 60, kroon3: 90, // zoveel poortpunten heb je nodig voor 2 en 3 kronen (P8)
 };
 
@@ -252,11 +255,11 @@ const TORENS = {
     stappen: [
       { prijs: 90, goud: 30, bereik: 0 },
       { prijs: 60, goud: 55, bereik: 0 },
-      { prijs: 80, goud: 75, bereik: 0 },
+      { prijs: 80, goud: 85, bereik: 0 },
     ],
     top: {
       goldsmith: { naam: "Goldsmith", uitleg: "Much more gold per wave.", prijs: 110, goud: 125, bereik: 0 },
-      armoury:   { naam: "Armoury", uitleg: "Towers in the circle do 30% more damage.", prijs: 110, goud: 75, bereik: 105, hulp: 0.3 },
+      armoury:   { naam: "Armoury", uitleg: "Towers in the circle do 30% more damage.", prijs: 110, goud: 85, bereik: 140, hulp: 0.3 },
     },
   },
   cauldron: {
@@ -274,12 +277,12 @@ const TORENS = {
   trebuchet: {
     naam: "Trebuchet", uitleg: "Big stones for groups, from afar. Slow, and cannot hit close by.", soort: "steen",
     stappen: [
-      { prijs: 120, schade: 30, bereik: 160, minimum: 60, tempo: 3.4, gebied: 34 },
-      { prijs: 80,  schade: 41, bereik: 168, minimum: 60, tempo: 3.2, gebied: 37 },
-      { prijs: 120, schade: 54, bereik: 176, minimum: 60, tempo: 3.0, gebied: 40 },
+      { prijs: 120, schade: 30, bereik: 160, minimum: 90, tempo: 3.4, gebied: 34 },
+      { prijs: 80,  schade: 41, bereik: 168, minimum: 90, tempo: 3.2, gebied: 37 },
+      { prijs: 120, schade: 54, bereik: 176, minimum: 90, tempo: 3.0, gebied: 40 },
     ],
     top: {
-      great:   { naam: "Great Trebuchet", uitleg: "Enormous stones, enormous splash.", prijs: 180, schade: 80, bereik: 200, minimum: 60, tempo: 3.0, gebied: 58 },
+      great:   { naam: "Great Trebuchet", uitleg: "Enormous stones, enormous splash.", prijs: 180, schade: 80, bereik: 200, minimum: 90, tempo: 3.0, gebied: 58 },
       bombard: { naam: "Bombard", uitleg: "A cannon. One straight, very hard bang through armour.", prijs: 180, schade: 180, bereik: 180, minimum: 0, tempo: 2.6, gebied: 14, door: true, kanon: true },
     },
   },
@@ -306,6 +309,27 @@ const KRACHTEN = {
   militie: { naam: "Militia", oplaadtijd: 40, levens: 90, schade: 5, aantal: 4, duur: 12, tip: "Tap the road. Farmers will block it." },
 };
 
+// --- Muziek (1.1, N16) ---
+// volume  0 is stil, 1 is hard.    tel = seconden per nootje (lager = sneller)
+// Elk nootje is een letter plus een hoogte, een punt is rust, een streep scheidt de maten.
+// De luit speelt de stukken in de volgorde van "volgorde" en begint daarna opnieuw.
+// trommels: B = grote trom, t = tikje op de rand. Elke regel is een maat; "eindbaas" is het tempo in de laatste golf.
+const MUZIEK = {
+  luit: {
+    volume: 0.5, tel: 0.25, volgorde: ["a", "a", "b", "a", "c", "b"],
+    a: { wijs: "D4 . F4 G4 A4 . | C5 B4 A4 G4 . E4 | F4 . G4 A4 . F4 | E4 . C4 E4 . . | D4 . F4 G4 A4 . | B4 . C5 D5 . A4 | G4 F4 E4 F4 . C4 | D4 . . D4 . .",
+         bas:  "D3 . . A3 . .  | C3 . . G3 . .   | D3 . . A3 . .  | C3 . . G3 . .  | D3 . . A3 . .  | G3 . . D3 . .  | C3 . . G3 . .   | D3 . . A2 . ." },
+    b: { wijs: "A4 . D5 D5 C5 B4 | C5 . A4 F4 . . | G4 . C5 C5 B4 A4 | B4 . G4 E4 . . | F4 . A4 A4 G4 F4 | E4 . G4 C4 . E4 | F4 E4 D4 E4 . C4 | D4 . . . . .",
+         bas:  "D3 . . A3 . .    | F3 . . C3 . .  | C3 . . G3 . .    | G3 . . E3 . .  | F3 . . C3 . .    | C3 . . G3 . .  | A2 . . E3 . .    | D3 . A3 D4 . ." },
+    c: { wijs: "D4 A3 D4 F4 . . | E4 . . C4 . . | F4 C4 F4 A4 . . | G4 . . E4 . . | A4 . G4 F4 . E4 | D4 . E4 F4 . G4 | A4 . . E4 . . | D4 . . . . .",
+         bas:  "D3 . . . . .    | C3 . . G2 . . | F3 . . . . .    | C3 . . G3 . . | D3 . . A3 . .   | G2 . . D3 . .   | A2 . . E3 . . | D3 . . A2 . ." },
+  },
+  trommels: {
+    volume: 0.55, tel: 0.17, eindbaas: 0.145,
+    maten: ["B . . t B . t .", "B . . t B . t t", "B . . t B . t .", "B . B t . t t t"],
+  },
+};
+
 // --- Vijanden (N6, N7) ---
 //   levens, snelheid       spreken voor zich
 //   poortschade            punten die de poort verliest als hij er komt
@@ -323,7 +347,7 @@ const VIJANDEN = {
   knight:     { naam: "Shield Knight", uitleg: "Slow, in heavy armour. Arrows bounce off.", levens: 120, snelheid: 27, poortschade: 10, goud: 8, slag: 16, harnas: 9 },
   ram:        { naam: "Battering Ram", uitleg: "Very tough. Soldiers can hardly hold it.", levens: 400, snelheid: 22, poortschade: 30, goud: 30, slag: 34, harnas: 4, houdtijd: 1.2 },
   giantRat:   { naam: "Giant Rat", uitleg: "Someone has been feeding this one.", levens: 420, snelheid: 34, poortschade: 15, goud: 25, slag: 18 },
-  chief:      { naam: "Bandit Chief", uitleg: "The boss! Calls for helpers and can smash the gate.", levens: 1050, snelheid: 23, poortschade: 90, goud: 60, slag: 30, harnas: 7, roept: { soort: "footman", aantal: 3, elke: 7 } },
+  chief:      { naam: "Bandit Chief", uitleg: "The boss! Heavy armour, calls for helpers and can smash the gate.", levens: 1050, snelheid: 23, poortschade: 90, goud: 60, slag: 30, harnas: 14, roept: { soort: "footman", aantal: 3, elke: 7 } },
 };
 
 // --- De acht golven van Green Valley (P7) ---
@@ -423,7 +447,7 @@ let bewaard = {
   vrij: [],              // vrijgespeelde torens
   gezien: [],            // vijanden die je al hebt ontmoet
   stand: "squire",       // laatst gekozen moeilijkheid
-  geluid: true,
+  geluid: true, muziek: true,   // muziek sinds 1.1
   potje: null,
 };
 let bewaarstand = "goed";                   // "goed", "onleesbaar" of "mislukt"
@@ -581,8 +605,16 @@ function waarden(t) { return t.top ? TORENS[t.soort].top[t.top] : TORENS[t.soort
 const torenNaam = t => t.top ? TORENS[t.soort].top[t.top].naam : TORENS[t.soort].naam;
 const isVrij = soort => !TORENS[soort].slot || bewaard.vrij.includes(soort);
 
+// Kan een nieuwe toren vanaf deze plek de weg raken? Zo niet, dan is hij daar grijs (1.1, Q3).
+// Markt en wachthuis schieten niet en mogen overal.
+function raaktWeg(plek, soort) {
+  const s = TORENS[soort].stappen[0], [x, y] = KAART.plekken[plek];
+  if (!s.tempo) return true;
+  return WEG.some(w => { const d = afstandTussen(x, y, w[0], w[1]); return w[1] > 0 && d <= s.bereik && d >= (s.minimum || 0); });
+}
+
 function bouw(plek, soort) {
-  if (!G || G.klaar || G.torens[plek] || !KAART.plekken[plek] || !isVrij(soort)) return false;
+  if (!G || G.klaar || G.torens[plek] || !KAART.plekken[plek] || !isVrij(soort) || !raaktWeg(plek, soort)) return false;
   const prijs = TORENS[soort].stappen[0].prijs;
   if (G.goud < prijs) return false;
   G.goud -= prijs;
@@ -655,11 +687,23 @@ function eindig(gewonnen) {
   sluitAlles(); bewaar(); toonEinde();
 }
 
-// Een keer per potje: terug naar net voor de laatste golf (V10)
+// Een keer per potje: de laatste golf overdoen (V10).
+// Sinds 1.1 (Q7) altijd met een lege weg: je houdt de torens en het goud van vlak voor de hoorn.
+// Liep de vorige golf toen nog, dan verdwijnen die vijanden en krijg je het golfgeld alsnog.
+// Dwergen herstellen de poort tot minstens START.herstel.
 function overdoen() {
   if (!kanOverdoen()) return false;
   G = JSON.parse(G.vorige); G.overgedaan = true; G.vorige = null;
-  wisEffecten(); bewaar();
+  wisEffecten();
+  if (G.bezig) betaalGolf();
+  G.bezig = false; G.vijanden = []; G.wachtrij = []; G.schoten = []; G.vuren = []; G.stormen = [];
+  G.soldaten = G.soldaten.filter(s => s.toren);                             // boeren gaan naar huis
+  for (const s of G.soldaten) { s.tegen = 0; s.dood = 0; s.levens = s.vol; }  // soldaten zijn weer fit
+  if (G.poort < START.herstel) {
+    G.poort = START.herstel;
+    erbij({ soort: "hamer", x: 180, y: 535, duur: 2.2 }); geluid("hamer"); roep("The dwarves have patched the gate. Once more!");
+  } else roep("The road is clear. Once more!");
+  bewaar();
   return true;
 }
 
@@ -750,14 +794,14 @@ function steekAan(v, schade, tijd) {
 
 // --- Torens ---
 
-// Kiest het doelwit: voorste, sterkste of zwakste binnen bereik (T6)
+// Kiest het doelwit binnen bereik: voorste, achterste, dichtstbij, sterkste of zwakste (T6, Q1)
 function kiesDoel(p, s, wie) {
   let doel = null, best = -Infinity;
   for (const v of G.vijanden) {
     if (v.weg || v.y < -6) continue;
     const d = afstandTussen(v.x, v.y, p[0], p[1]);
     if (d > s.bereik || d < (s.minimum || 0)) continue;
-    const punten = wie === "strongest" ? v.levens * 10000 + v.afstand : wie === "weakest" ? -v.levens * 10000 + v.afstand : v.afstand;
+    const punten = wie === "last" ? -v.afstand : wie === "closest" ? -d : wie === "strongest" ? v.levens * 10000 + v.afstand : wie === "weakest" ? -v.levens * 10000 + v.afstand : v.afstand;
     if (punten > best) { best = punten; doel = v; }
   }
   return doel;
@@ -867,7 +911,41 @@ function zetSoldaten(plek) {
   laatLos(oud); G.soldaten = G.soldaten.filter(x => x.toren !== plek);
   for (let i = 0; i < 3; i++) zetSoldaat({ toren: plek, soort: t.top || "guard", nummer: i, levens: s.levens, schade: s.schade, door: !!s.door, terug: s.terug, plek: t.vlag + (i - 1) * 9 });
   // Verslagen soldaten blijven weg tot hun tijd om is, ook als je de vlag verzet
-  oud.forEach((o, i) => { const n = G.soldaten.find(x => x.toren === plek && x.nummer === i); if (n && o.dood > 0) { n.dood = o.dood; n.levens = 0; } });
+  // Sinds 1.1 (Q8) lopen ze: nieuwe soldaten vanaf het wachthuis, andere vanaf waar ze stonden
+  for (const n of G.soldaten) if (n.toren === plek) {
+    const o = oud.find(o => o.nummer === n.nummer), [px, py] = KAART.plekken[plek];
+    n.naarX = n.x; n.naarY = n.y;
+    if (o && o.dood > 0) { n.dood = o.dood; n.levens = 0; }
+    else [n.x, n.y] = o ? [o.x, o.y] : [px, py + 8];
+  }
+}
+
+// Laat een soldaat een stukje naar zijn plek lopen. Geeft true zolang hij onderweg is.
+const LOOPTEMPO = 95;
+function looptNog(s, dt) {
+  if (s.naarX === undefined) return false;                        // boeren, en soldaten uit een potje van 1.0
+  const dx = s.naarX - s.x, dy = s.naarY - s.y, ver = Math.hypot(dx, dy), stuk = LOOPTEMPO * dt;
+  s.loopt = ver > stuk;
+  if (s.loopt) { s.x += dx / ver * stuk; s.y += dy / ver * stuk; } else { s.x = s.naarX; s.y = s.naarY; }
+  return s.loopt;
+}
+
+// Waar de vlag staat: naast de weg, vlak bij de soldaten, maar zo dat vlag en soldaten elkaar niet bedekken
+const vlagGevonden = {};
+function vlagPlek(afstand) {
+  const sleutel = Math.round(afstand);
+  if (vlagGevonden[sleutel]) return vlagGevonden[sleutel];
+  const [mx, my] = plekOpWeg(afstand); let best = null, hoogste = -Infinity;
+  for (const langs of [0, 15, -15, 30, -30, 45, -45]) for (const kant of [1, -1]) {
+    const a = afstand + langs, [x, y] = plekOpWeg(a), [ax, ay] = plekOpWeg(a - 4), [bx, by] = plekOpWeg(a + 4), l = Math.hypot(bx - ax, by - ay) || 1;
+    const vx = x - (by - ay) / l * 25 * kant, vy = y + (bx - ax) / l * 25 * kant;
+    let punten = -Math.abs(langs) * .3 - (dichtstbijOpWeg(vx, vy)[1] < 18 ? 80 : 0);      // niet op een andere bocht van de weg
+    if (vx < 12 || vx > KAART.breedte - 34 || vy < 60) punten -= 200;                          // buiten beeld
+    if (vx + 24 > mx - 22 && vx - 3 < mx + 22 && vy > my - 38 && vy - 50 < my + 8) punten -= 60;   // over de soldaten heen
+    for (const [px, py] of Object.values(KAART.plekken)) if (vx + 24 > px - 24 && vx < px + 24 && vy > py - 50 && vy - 50 < py + 14) punten -= 40;   // over een bouwplek heen
+    if (punten > hoogste) { hoogste = punten; best = [vx, vy]; }
+  }
+  return vlagGevonden[sleutel] = best;
 }
 function laatLos(lijst) { const ids = lijst.map(s => s.id); for (const v of G.vijanden) if (ids.includes(v.vast)) v.vast = 0; }
 
@@ -878,10 +956,13 @@ function verzetVlag(plek, x, y) {
   return true;
 }
 
+const SLAGTIJD = 0.4;              // zo lang duurt de zwaai van een soldaat
 function stapSoldaten(dt) {
   for (const s of G.soldaten) {
     if (s.over !== undefined && (s.over -= dt) <= 0) { s.weg = true; stofOp(s.x, s.y, false); continue; }
     if (s.dood > 0) { if ((s.dood -= dt) <= 0) { s.levens = s.vol; stofOp(s.x, s.y, false); } continue; }
+    if (s.slaat > 0) s.slaat -= dt;
+    if (looptNog(s, dt)) continue;                                // onderweg houdt hij niemand tegen
     let v = s.tegen && G.vijanden.find(v => v.id === s.tegen && !v.weg && v.vast === s.id);
     if (!v) {
       s.tegen = 0; s.levens = Math.min(s.vol, s.levens + s.vol * 0.06 * dt);      // rustig? dan herstelt hij
@@ -890,10 +971,9 @@ function stapSoldaten(dt) {
       v.vast = s.id; s.tegen = v.id; s.wacht = 0.4; v.houd = VIJANDEN[v.soort].houdtijd;
     }
     if ((s.wacht -= dt) <= 0) {
-      s.wacht = 1; s.slaat = 0.3; raak(v, s.schade * (s.toren ? hulpVoor(s.toren) : 1), s.door); geluid("zwaard");
+      s.wacht = 1; s.slaat = SLAGTIJD; erbij({ soort: "klets", x: v.x, y: v.y - 16, duur: 0.25 }); raak(v, s.schade * (s.toren ? hulpVoor(s.toren) : 1), s.door); geluid("zwaard");
       if (v.weg) { s.tegen = 0; continue; }
     }
-    if (s.slaat > 0) s.slaat -= dt;
     s.levens -= VIJANDEN[v.soort].slag * dt;
     if (v.houd !== undefined && (v.houd -= dt) <= 0) { v.vast = 0; v.losgebroken = true; s.tegen = 0; }
     if (s.levens <= 0) { v.vast = 0; s.tegen = 0; stofOp(s.x, s.y, false); if (s.toren) s.dood = s.terug; else s.weg = true; }
@@ -902,9 +982,10 @@ function stapSoldaten(dt) {
 }
 
 /* ====================================================================
-   HOOFDSTUK 7   GELUID
+   HOOFDSTUK 7   GELUID EN MUZIEK
    Alle geluiden worden met code gemaakt (N16); er zijn geen geluidsbestanden.
-   Op de iPhone mag geluid pas na de eerste tik beginnen. Muziek volgt in 1.1.
+   Op de iPhone mag geluid pas na de eerste tik beginnen.
+   De muziek staat onderaan dit hoofdstuk; de nootjes zelf staan in hoofdstuk 1 (MUZIEK).
    ==================================================================== */
 
 let klank = null, ruis = null, laatstGehoord = {};
@@ -930,7 +1011,7 @@ const GELUIDEN = {
 };
 
 function maakGeluidWakker() {
-  if (!bewaard.geluid) return;
+  if (!bewaard.geluid && !bewaard.muziek) return;
   try {
     if (!klank) {
       klank = new (window.AudioContext || window.webkitAudioContext)();
@@ -960,6 +1041,70 @@ function geluid(naam) {
     const [hoogte, duur, volume] = g.ruis, b = klank.createBufferSource(), f = klank.createBiquadFilter();
     b.buffer = ruis; f.type = hoogte > 1500 ? "bandpass" : "lowpass"; f.frequency.value = hoogte;
     b.connect(f); f.connect(sterkte(volume, nu, duur)); b.start(nu, Math.random() * 0.1, duur + 0.05);
+  }
+}
+
+// --- Muziek (1.1, N16): luit bij het bouwen en in het menu, trommels tijdens een golf ---
+// stapMuziek() draait bij elk beeldje en zet de nootjes van de komende kwart seconde klaar.
+
+const TONEN = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const toonhoogte = n => 440 * 2 ** ((TONEN[n[0]] + (+n[1] + 1) * 12 - 69) / 12);   // "A4" wordt 440
+const nootjes = tekst => tekst.split(/[\s|]+/).filter(Boolean);
+const snaren = {};                 // elke toon van de luit wordt een keer uitgerekend en daarna hergebruikt
+let wijs = { wat: "", kraan: null, straks: 0, luit: 0, trom: 0 };   // wat er nu klinkt, en waar we zijn
+
+// De hele luitmelodie achter elkaar: per tel [wijs, bas]
+const LUITRIJ = MUZIEK.luit.volgorde.flatMap(k => { const s = MUZIEK.luit[k], bas = nootjes(s.bas); return nootjes(s.wijs).map((n, i) => [n, bas[i] || "."]); });
+const TROMRIJ = MUZIEK.trommels.maten.flatMap(nootjes);
+
+// Een getokkelde snaar: een korte ruis die rondloopt en steeds doffer wordt
+function snaar(n) {
+  if (snaren[n]) return snaren[n];
+  const sr = klank.sampleRate, lang = Math.round(sr * 1.6), b = klank.createBuffer(1, lang, sr), d = b.getChannelData(0), p = Math.round(sr / toonhoogte(n));
+  let vorig = 0; for (let i = 0; i < p; i++) { vorig = vorig * .55 + (Math.random() * 2 - 1) * .45; d[i] = vorig; }
+  for (let i = p; i < lang; i++) d[i] = (d[i - p] * .5 + d[i - p + (i > p ? -1 : 0)] * .5);
+  let midden = 0; for (let i = 0; i < p; i++) midden += d[i] / p;      // eerst de ruis rond nul zetten, anders tikt het
+  for (let i = 0; i < lang; i++) d[i] = (d[i] - midden) * Math.min(1, (lang - i) / (sr * .2));
+  return snaren[n] = b;
+}
+function speelBuffer(b, t, volume, filter, duur) {
+  const s = klank.createBufferSource(), k = klank.createGain(); s.buffer = b;
+  k.gain.setValueAtTime(volume, t); if (duur) k.gain.exponentialRampToValueAtTime(0.0001, t + duur);
+  if (filter) { const f = klank.createBiquadFilter(); f.type = filter[0]; f.frequency.value = filter[1]; s.connect(f); f.connect(k); } else s.connect(k);
+  k.connect(wijs.kraan); s.start(t); if (duur) s.stop(t + duur + .02);
+}
+function trom(t, hard) {           // grote trom: een lage toon die wegzakt, met een doffe klap
+  const o = klank.createOscillator(), k = klank.createGain(); o.frequency.setValueAtTime(125, t); o.frequency.exponentialRampToValueAtTime(52, t + .16);
+  k.gain.setValueAtTime(hard, t); k.gain.exponentialRampToValueAtTime(0.0001, t + .42); o.connect(k); k.connect(wijs.kraan); o.start(t); o.stop(t + .45);
+  speelBuffer(ruis, t, hard * .35, ["lowpass", 500], .1);
+}
+
+function stapMuziek() {
+  if (!klank || klank.state !== "running") return;
+  const nu = klank.currentTime;
+  const wat = !bewaard.muziek || stil || (G && G.klaar) ? "" : G && G.bezig && !pauze && $("scherm").hidden ? "trommels" : "luit";
+  if (wat !== wijs.wat) {          // wisselen: het oude zacht wegdraaien, het nieuwe even later beginnen
+    if (wijs.kraan) { const k = wijs.kraan; k.gain.setTargetAtTime(0, nu, .15); setTimeout(() => k.disconnect(), 1200); }
+    wijs.wat = wat; wijs.kraan = null; if (!wat) return;
+    wijs.kraan = klank.createGain(); wijs.kraan.gain.value = MUZIEK[wat].volume; wijs.kraan.connect(klank.destination);
+    wijs.straks = nu + (wat === "luit" ? 1.1 : .5); wijs.trom = 0; wijs.luit -= wijs.luit % 24;      // de luit gaat verder bij het begin van zijn regel
+  }
+  if (!wat) return;
+  if (wijs.straks < nu) wijs.straks = nu + .05;
+  while (wijs.straks < nu + .25) {
+    const t = wijs.straks;
+    if (wat === "luit") {
+      const [n, b] = LUITRIJ[wijs.luit++ % LUITRIJ.length];
+      if (n !== ".") speelBuffer(snaar(n), t + Math.random() * .012, .8 + Math.random() * .2);
+      if (b !== ".") speelBuffer(snaar(b), t, .7);
+      wijs.straks += MUZIEK.luit.tel;
+    } else {
+      const i = wijs.trom++ % TROMRIJ.length, n = TROMRIJ[i];
+      if (n === "B") trom(t, i % 8 ? .7 : 1);
+      if (n === "t") speelBuffer(ruis, t, .16, ["bandpass", 1900], .06);
+      if (i % 16 === 0) speelBuffer(snaar("D2"), t, .8);
+      wijs.straks += G.golf >= GOLVEN.length ? MUZIEK.trommels.eindbaas : MUZIEK.trommels.tel;
+    }
   }
 }
 
@@ -1297,19 +1442,22 @@ const TEKENVIJAND = {
 };
 
 function tekenSoldaat(c, s) {
-  const x = s.x, y = s.y, uit = s.slaat > 0 ? 5 : 0;
+  // zwaai loopt van 0 naar 1 en terug. Tijdens een klap stapt hij ook even naar voren, en onderweg bewegen zijn benen (1.1, Q8)
+  const zwaai = s.slaat > 0 ? Math.sin(Math.min(1, s.slaat / SLAGTIJD) * Math.PI) : 0;
+  const pas = s.loopt ? Math.sin(klokNu * 16 + s.id) * 4 : 0;
+  const x = s.x + zwaai * 4, y = s.y - (s.loopt ? Math.abs(pas) * .5 : 0), uit = zwaai * 7;
   if (s.soort === "farmer") {                      // boer met strohoed en hooivork
-    benen(c, x, y, 0); blok(c, x - 5, y - 18, 10, 11, "#6f8fc4", 1.4); rond(c, x, y - 21.5, 4.6, KLEUR.huid, 1.3); ovaal(c, x, y - 24, 8, 2.4, "#e7c766", 1.2); helm(c, x, y - 25, 4, "#e7c766");
+    benen(c, x, y, pas); blok(c, x - 5, y - 18, 10, 11, "#6f8fc4", 1.4); rond(c, x, y - 21.5, 4.6, KLEUR.huid, 1.3); ovaal(c, x, y - 24, 8, 2.4, "#e7c766", 1.2); helm(c, x, y - 25, 4, "#e7c766");
     stok(c, [[x + 8 + uit, y - 2], [x + 8 + uit, y - 26]], KLEUR.houtLicht, 1.2); lijn(c, [[x + 5 + uit, y - 32], [x + 5 + uit, y - 27], [x + 11 + uit, y - 27], [x + 11 + uit, y - 32]], KLEUR.inkt, 1.6); return;
   }
   if (s.soort === "dwarves") {                     // dwerg: klein, breed, grote baard, hamer
-    benen(c, x, y, 0, 3.5); blok(c, x - 7, y - 15, 14, 10, KLEUR.blauw, 1.4); rond(c, x, y - 17, 5, KLEUR.huid, 1.3); vorm(c, [[x - 6, y - 17], [x + 6, y - 17], [x + 3, y - 7], [x, y - 4], [x - 3, y - 7]], "#c4622d", 1.3); helm(c, x, y - 18, 5.6, KLEUR.goud);
-    c.save(); c.translate(x + 8, y - 9); c.rotate(uit ? 1.1 : 0); stok(c, [[0, 2], [0, -13]], KLEUR.houtLicht, 1.8); blok(c, -5, -18, 11, 6.5, KLEUR.steenDonker, 1.4); c.restore(); return;
+    benen(c, x, y, pas, 3.5); blok(c, x - 7, y - 15, 14, 10, KLEUR.blauw, 1.4); rond(c, x, y - 17, 5, KLEUR.huid, 1.3); vorm(c, [[x - 6, y - 17], [x + 6, y - 17], [x + 3, y - 7], [x, y - 4], [x - 3, y - 7]], "#c4622d", 1.3); helm(c, x, y - 18, 5.6, KLEUR.goud);
+    c.save(); c.translate(x + 8, y - 9); c.rotate(zwaai * 2 - (s.tegen ? .5 : 0)); stok(c, [[0, 2], [0, -13]], KLEUR.houtLicht, 1.8); blok(c, -5, -18, 11, 6.5, KLEUR.steenDonker, 1.4); c.restore(); return;
   }
-  const ridder = s.soort === "knights"; benen(c, x, y, 0, 2.8);
+  const ridder = s.soort === "knights"; benen(c, x, y, pas, 2.8);
   blok(c, x - 6, y - 19, 12, 12, KLEUR.blauw, 1.4); rond(c, x, y - 22.5, 4.8, ridder ? "#d5d8dd" : KLEUR.huid, 1.3); helm(c, x, y - 23.5, 5.4, ridder ? KLEUR.goud : "#b9bcc2");
   if (ridder) { blok(c, x - 3, y - 24, 6, 1.8, KLEUR.inkt, 0); vorm(c, [[x, y - 28], [x - 6, y - 35], [x + 3, y - 33]], KLEUR.blauw, 1.1); }
-  c.save(); c.translate(x + 7, y - 12); c.rotate(uit ? 1.2 : .2); stok(c, [[0, 0], [0, -13]], "#e8e6df", 1.5); lijn(c, [[-3, 0], [3, 0]], KLEUR.inkt, 2.2); c.restore();
+  c.save(); c.translate(x + 7, y - 12); c.rotate(zwaai * 2.2 + (s.tegen ? -.5 : .2)); stok(c, [[0, 0], [0, -16]], "#e8e6df", 1.8); lijn(c, [[-3, 0], [3, 0]], KLEUR.inkt, 2.2); c.restore();
   vorm(c, [[x - 11, y - 18], [x - 3, y - 18], [x - 3, y - 11], [x - 7, y - 6], [x - 11, y - 11]], ridder ? KLEUR.goud : KLEUR.perkament, 1.3); lijn(c, [[x - 7, y - 16], [x - 7, y - 9]], KLEUR.blauw, 1.8);
 }
 
@@ -1390,7 +1538,7 @@ function teken(klok) {
   for (const naam in G.torens) {
     const p = KAART.plekken[naam], t = G.torens[naam]; if (!p) continue;
     alles.push([p[1] + 4, () => TEKENTOREN[t.soort](pen, p[0], p[1], t.stap, t.top, t.knal || 0)]);
-    if (t.vlag !== undefined) { const [x, y] = plekOpWeg(t.vlag); alles.push([y - 8, () => { lijn(pen, [[x, y - 4], [x, y - 34]], KLEUR.inkt, 2.4); vorm(pen, [[x, y - 34], [x + 15, y - 29], [x, y - 23]], KLEUR.blauw, 1.4); }]); }
+    if (t.vlag !== undefined) { const [x, y] = vlagPlek(t.vlag); alles.push([y, () => tekenVlag(pen, x, y, klok)]); }
   }
   alles.sort((a, b) => a[0] - b[0]); for (const a of alles) a[1]();
 
@@ -1415,6 +1563,16 @@ function teken(klok) {
   for (const e of effecten) tekenEffect(e);
 }
 
+// De vlag van een wachthuis: een hoge stok met een wapperend blauw vaandel en een gouden streep (1.1, Q8)
+function tekenVlag(c, x, y, klok) {
+  const golf = i => Math.sin(klok * 5 + x - i * 1.1) * i * .55, n = [0, 1, 2, 3, 4], rij = h => n.map(i => [x + i * 5.5, y - h + golf(i)]);
+  ovaal(c, x, y, 6, 2.6, KLEUR.grasDonker, 0);
+  stok(c, [[x, y], [x, y - 46]], KLEUR.houtLicht, 2);
+  vorm(c, [...rij(46), [x + 16, y - 38 + golf(3)], ...rij(30).reverse()], KLEUR.blauw, 1.6);
+  lijn(c, n.slice(0, 4).map(i => [x + 1.5 + i * 4.6, y - 38 + golf(i)]), KLEUR.goud, 2.6);
+  rond(c, x, y - 48, 2.8, KLEUR.goud, 1.2);
+}
+
 function cirkel(p, r) { pen.beginPath(); pen.arc(p[0], p[1], r, 0, 7); pen.fillStyle = "rgba(40,87,164,.2)"; pen.fill(); pen.lineWidth = 2.5; pen.strokeStyle = KLEUR.blauw; pen.stroke(); }
 
 function tekenEffect(e) {
@@ -1425,6 +1583,7 @@ function tekenEffect(e) {
   } else if (e.soort === "vlam") { pen.beginPath(); pen.ellipse(e.x, e.y, e.r * (0.4 + t * .6), e.r * (0.3 + t * .4), 0, 0, 7); pen.fillStyle = "rgba(232,98,42,.5)"; pen.fill(); for (let i = 0; i < 6; i++) vlam(pen, e.x + Math.cos(i) * e.r * .55 * (t + .4), e.y + Math.sin(i) * e.r * .4 * (t + .4), 15); }
   else if (e.soort === "spetter") for (let i = 0; i < 14; i++) { const a = i * .449, d = e.r * (.3 + t * .7); rond(pen, e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, 4, e.kleur, 1.1); }
   else if (e.soort === "inslag") ovaal(pen, e.x, e.y, e.r * Math.min(1, .5 + t * 2), e.r * .55 * Math.min(1, .5 + t * 2), e.kleur, 1.3);
+  else if (e.soort === "klets") for (let i = 0; i < 6; i++) { const a = i * 1.047 + .4; lijn(pen, [[e.x + Math.cos(a) * (3 + t * 4), e.y + Math.sin(a) * (3 + t * 4)], [e.x + Math.cos(a) * (7 + t * 6), e.y + Math.sin(a) * (7 + t * 6)]], "#fff6dc", 2); }
   else if (e.soort === "hamer") { pen.globalAlpha = Math.min(1, (1 - t) * 4); tekenBouwdwerg(pen, e.x - 26, e.y + 10, 1, e.oud); tekenBouwdwerg(pen, e.x + 26, e.y + 10, -1, e.oud + .15); }
   else if (e.soort === "tekst") { pen.globalAlpha = Math.min(1, (1 - t) * 2); pen.font = '700 20px "Grenze Gotisch",Georgia,serif'; pen.textAlign = "center"; pen.lineWidth = 4; pen.strokeStyle = KLEUR.inkt; pen.strokeText(e.tekst, e.x, e.y - t * 20); pen.fillStyle = "#ffd766"; pen.fillText(e.tekst, e.x, e.y - t * 20); }
   pen.globalAlpha = 1;
@@ -1478,22 +1637,23 @@ function openKring(plek) {
 function tikOpKeuze(soort) {
   if (!kringPlek) return;
   if (kringKeuze !== soort) { kringKeuze = soort; werkKringBij(); return; }   // eerste tik: bereik tonen
-  if (!isVrij(soort)) return;
+  if (!isVrij(soort) || !raaktWeg(kringPlek, soort)) return;
   if (bouw(kringPlek, soort)) sluitKring();                                   // tweede tik: bouwen
   else roep("Not enough gold, my liege.");
 }
 
 function werkKringBij() {
   for (const el of $("kring").children) {
-    const s = TORENS[el.dataset.soort], prijs = s.stappen[0].prijs, gekozen = el.dataset.soort === kringKeuze, teduur = G.goud < prijs, dicht = !isVrij(el.dataset.soort);
+    const s = TORENS[el.dataset.soort], prijs = s.stappen[0].prijs, gekozen = el.dataset.soort === kringKeuze, teduur = G.goud < prijs, slot = !isVrij(el.dataset.soort), ver = !raaktWeg(kringPlek, el.dataset.soort), dicht = slot || ver;
     el.classList.toggle("gekozen", gekozen); el.classList.toggle("teduur", teduur); el.classList.toggle("dicht", dicht);
-    const t = dicht ? "Locked" : gekozen && !teduur ? "Build" : String(prijs);
-    if (el.lastChild.textContent !== t) { el.lastChild.textContent = t; el.setAttribute("aria-label", s.naam + ", " + prijs + " gold" + (dicht ? ", locked" : "")); }
+    const t = slot ? "Locked" : ver ? "Too far" : gekozen && !teduur ? "Build" : String(prijs);
+    if (el.lastChild.textContent !== t) { el.lastChild.textContent = t; el.setAttribute("aria-label", s.naam + ", " + prijs + " gold" + (slot ? ", locked" : ver ? ", too far from the road" : "")); }
   }
 }
 
 // --- Het paneel van een toren ---
-const DOELEN = { first: "First", strongest: "Strongest", weakest: "Weakest" };
+const DOELEN = { first: "First", last: "Last", closest: "Closest", strongest: "Strongest", weakest: "Weakest" };
+const DOELUITLEG = { first: "nearest the gate", last: "furthest from the gate", closest: "nearest this tower", strongest: "most health", weakest: "least health" };
 
 function openPaneel(plek) { sluitAlles(); paneelPlek = plek; vulPaneel(); }
 
@@ -1527,7 +1687,7 @@ function vulPaneel() {
   }
   const rij = maak("div", "", "rij");
   if (s.soort === "soldaten") rij.append(maakKnop("Move flag", "", () => { const plek = paneelPlek; sluitAlles(); mikken = { vlag: plek }; }));
-  else if (s.soort !== "markt" && s.soort !== "ketel") rij.append(maakKnop("Aim: " + DOELEN[t.doel], "", () => { const d = Object.keys(DOELEN); t.doel = d[(d.indexOf(t.doel) + 1) % d.length]; bewaar(); vulPaneel(); }));
+  else if (s.soort !== "markt" && s.soort !== "ketel") rij.append(maakKnop("Aim: " + DOELEN[t.doel], DOELUITLEG[t.doel], () => { const d = Object.keys(DOELEN); t.doel = d[(d.indexOf(t.doel) + 1) % d.length]; bewaar(); vulPaneel(); }));
   rij.append(maakKnop("Sell: +" + verkoopprijs(t), "", k => {
     if (!k.dataset.zeker) { k.dataset.zeker = 1; k.textContent = "Sure? Tap again"; k.classList.add("aan"); return; }
     verkoop(paneelPlek); sluitPaneel();
@@ -1566,7 +1726,7 @@ doek.addEventListener("click", e => {
     // Van een gebouwde toren telt ook de bovenkant mee
     const d = Math.min(Math.hypot(x - px, y - py), t ? Math.hypot(x - px, y - py + 26) : 999);
     if (d < best) { best = d; raak = naam; vlag = null; }
-    if (t && t.vlag !== undefined) { const [vx, vy] = plekOpWeg(t.vlag), dv = Math.hypot(x - vx - 4, y - vy + 22); if (dv < best && dv < 22) { best = dv; raak = null; vlag = naam; } }
+    if (t && t.vlag !== undefined) { const [vx, vy] = vlagPlek(t.vlag), dv = Math.hypot(x - vx - 8, y - vy + 32); if (dv < best && dv < 24) { best = dv; raak = null; vlag = naam; } }
   }
   if (vlag) { sluitAlles(); mikken = { vlag }; }
   else if (!raak || raak === kringPlek || raak === paneelPlek) sluitAlles();
@@ -1588,7 +1748,9 @@ for (const k of ["storm", "militie"]) alsKnop($(k), () => {
   const was = mikken?.kracht === k; sluitAlles(); if (!was) mikken = { kracht: k };
 });
 function wisselGeluid() { bewaard.geluid = !bewaard.geluid; maakGeluidWakker(); bewaar(); if (bewaard.geluid) setTimeout(() => geluid("munt"), 80); }
-alsKnop($("geluidknop"), wisselGeluid);
+function wisselMuziek() { bewaard.muziek = !bewaard.muziek; maakGeluidWakker(); bewaar(); }
+alsKnop($("geluidknop"), wisselGeluid); alsKnop($("muziekknop"), wisselMuziek);
+const muziekTekst = () => "Music: " + (bewaard.muziek ? "on" : "off");
 const geluidTekst = () => "Sound: " + (bewaard.geluid ? "on" : "off");
 
 const KROON = '<svg viewBox="0 0 24 19"><path d="M2 17V4l5.500 5L12 2l4.500 7L22 4v13z" fill="KLEUR" stroke="#2e2016" stroke-width="2" stroke-linejoin="round"/></svg>';
@@ -1616,7 +1778,7 @@ function toonBegin() {
   const loopt = !!G, b = leegBlad("Trouble at the Gate");
   if (loopt) {
     b.append(maakKnop("Continue", STANDEN[G.stand].naam + ", wave " + G.golf + " of " + GOLVEN.length + ", gate " + G.poort, () => naarHetVeld(G.bezig || G.golf > 0), "hoofd"));
-    if (kanOverdoen()) b.append(maakKnop("Redo wave " + G.golf, "Once per game", () => { if (overdoen()) naarHetVeld(true); }));
+    if (kanOverdoen()) b.append(maakKnop("Redo wave " + G.golf, "Once per game, with an empty road", () => { if (overdoen()) naarHetVeld(false); }));
   } else b.append(maak("p", "Uninvited guests are on the road. Keep them out of the castle."));
 
   const rij = maak("div", "", "rij");
@@ -1630,8 +1792,8 @@ function toonBegin() {
     beginOpnieuw();
   }, loopt ? "" : "hoofd"));
   const onder = maak("div", "", "rij");
-  onder.append(maakKnop(geluidTekst(), "", k => { wisselGeluid(); k.textContent = geluidTekst(); }), maakKnop("Backup", "", toonReserve));
-  b.append(onder);
+  onder.append(maakKnop(geluidTekst(), "", k => { wisselGeluid(); k.textContent = geluidTekst(); }), maakKnop(muziekTekst(), "", k => { wisselMuziek(); k.textContent = muziekTekst(); }));
+  b.append(onder, maakKnop("Backup", "", toonReserve));
   const record = bewaard.records[KAART.id + "/" + bewaard.stand];
   b.append(maak("p", (record ? "Best score as " + STANDEN[bewaard.stand].naam + ": " + record + ". " : "") + "Victories: " + bewaard.gewonnen + ". Version " + VERSIE + "." + (soepelheid() ? " " + soepelheid() : ""), "klein"));
 }
@@ -1647,7 +1809,7 @@ function toonEinde() {
     else if (w.kronen < 3) b.append(maak("p", "Keep " + (w.kronen < 2 ? START.kroon2 : START.kroon3) + " gate points for another crown.", "klein"));
   } else {
     b.append(maak("p", "The bandits have let themselves in and are eating your cheese. You reached wave " + G.golf + " of " + GOLVEN.length + "."));
-    if (kanOverdoen()) b.append(maakKnop("Try wave " + G.golf + " again", "Once per game. Everything goes back to just before the horn.", () => { if (overdoen()) naarHetVeld(true); }, "hoofd"));
+    if (kanOverdoen()) b.append(maakKnop("Try wave " + G.golf + " again", "Once per game. Empty road, same towers, and dwarves patch the gate.", () => { if (overdoen()) naarHetVeld(false); }, "hoofd"));
   }
   b.append(maakKnop("New game", "", beginOpnieuw, G.gewonnen || !kanOverdoen() ? "hoofd" : ""));
   b.append(maakKnop("Menu", "", () => { G = null; bewaard.potje = null; bewaar(); toonBegin(); }));
@@ -1712,7 +1874,7 @@ function werkBalkBij(nu) {
   }
   const lint = loopt && pauze && $("scherm").hidden;
   if (lint === $("pauzelint").hidden) $("pauzelint").hidden = !lint;
-  zetTekst("geluidknop", geluidTekst());
+  zetTekst("geluidStand", bewaard.geluid ? "on" : "off"); zetTekst("muziekStand", bewaard.muziek ? "on" : "off");
   if (nu > herautTot) $("heraut").classList.remove("aan");
 
   // De aanwijzing bovenin: wat je net hebt aangetikt, of uitleg door te doen in het begin
@@ -1720,7 +1882,7 @@ function werkBalkBij(nu) {
   if (loopt) {
     const n = Object.keys(G.torens).length, s = kringKeuze && TORENS[kringKeuze];
     if (mikken) tip = mikken.vlag ? "Tap the road inside the circle to move your soldiers." : KRACHTEN[mikken.kracht].naam + ": " + KRACHTEN[mikken.kracht].tip.replace(/^T/, "t");
-    else if (s) tip = s.naam + ". " + s.uitleg + (isVrij(kringKeuze) ? G.goud >= s.stappen[0].prijs ? " Tap again to build." : " Not enough gold yet." : " " + s.slot + " to unlock it.");
+    else if (s) tip = s.naam + ". " + (isVrij(kringKeuze) && !raaktWeg(kringPlek, kringKeuze) ? "Can't reach the road from here." : s.uitleg) + (isVrij(kringKeuze) ? !raaktWeg(kringPlek, kringKeuze) ? "" : G.goud >= s.stappen[0].prijs ? " Tap again to build." : " Not enough gold yet." : " " + s.slot + " to unlock it.");
     else if (G.golf === 0 && !paneelPlek) tip = kringPlek ? "Tap a tower to see what it does." : n === 0 ? "Tap a hammer to build a tower." : G.goud >= 60 ? "Build another, or blow the horn." : "Ready? Blow the horn.";
   }
   if (lint && !mikken && !kringKeuze) tip = "";
@@ -1758,9 +1920,10 @@ function beeld(ms) {
     while (tegoed >= STAP) { tegoed -= STAP; stap(STAP); }
     if ((sindsBewaren += dt) > 5) { sindsBewaren = 0; bewaar(); }       // ook tijdens een golf elke 5 seconden
   }
+  if (G && pauze && !G.bezig && !G.klaar) for (const s of G.soldaten) looptNog(s, dt);   // tussen twee golven lopen soldaten ook op pauze naar hun plek
   for (const e of effecten) e.oud += dt; effecten = effecten.filter(e => e.oud < e.duur);
   schok = Math.max(0, schok - dt * 3);
-  teken(nu); werkBalkBij(ms);
+  teken(nu); werkBalkBij(ms); stapMuziek();
 }
 
 // Naar de achtergrond: pauze en bewaren
@@ -1782,9 +1945,9 @@ meet(); bewaar(); toonWaarschuwing(); toonBegin();
 requestAnimationFrame(beeld);
 
 // Alleen voor de automatische tests en de proefspeler
-window.proef = { stap, bouw, verbeter, verkoop, blaasHoorn, kanHoorn, nieuwPotje, overdoen, gebruikKracht, verzetVlag, zetVijandOpWeg, waarden, naarScherm, plekOpWeg, dichtstbijOpWeg, maakCode, leesCode,
+window.proef = { stap, bouw, verbeter, verkoop, blaasHoorn, kanHoorn, nieuwPotje, overdoen, gebruikKracht, verzetVlag, zetVijandOpWeg, waarden, raaktWeg, vlagPlek, naarScherm, plekOpWeg, dichtstbijOpWeg, maakCode, leesCode,
   WEG, WEGLENGTE, KAART, TORENS, VIJANDEN, GOLVEN, START, STANDEN, KRACHTEN, TEKENTOREN, TEKENVIJAND,
-  get G() { return G; }, get bewaard() { return bewaard; }, get pauze() { return pauze; }, get kring() { return kringPlek; }, get paneel() { return paneelPlek; }, get mikken() { return mikken; },
+  get G() { return G; }, get bewaard() { return bewaard; }, get pauze() { return pauze; }, get kring() { return kringPlek; }, get paneel() { return paneelPlek; }, get mikken() { return mikken; }, get wijs() { return wijs; }, get klank() { return klank; },
   set stil(aan) { stil = aan; }, zetPauze, naarHetVeld };
 </script>
 
