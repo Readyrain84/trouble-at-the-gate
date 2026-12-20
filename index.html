@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Trouble at the Gate, versie 1.1, 20 december 2026 -->
+<!-- Trouble at the Gate, versie 1.1.1, 20 december 2026 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -195,7 +195,7 @@ body{position:fixed; inset:0; display:flex; flex-direction:column; color:var(--i
    een bereik van 90 is bijvoorbeeld een kwart van de breedte.
    ==================================================================== */
 
-const VERSIE = "1.1";
+const VERSIE = "1.1.1";
 
 // --- Het potje ---
 const START = {
@@ -311,9 +311,11 @@ const KRACHTEN = {
 
 // --- Muziek (1.1, N16) ---
 // volume  0 is stil, 1 is hard.    tel = seconden per nootje (lager = sneller)
-// Elk nootje is een letter plus een hoogte, een punt is rust, een streep scheidt de maten.
-// De luit speelt de stukken in de volgorde van "volgorde" en begint daarna opnieuw.
-// trommels: B = grote trom, t = tikje op de rand. Elke regel is een maat; "eindbaas" is het tempo in de laatste golf.
+// Elk nootje is een letter plus een hoogte, een streep scheidt de maten. Een punt is geen nieuwe noot:
+// de fluit houdt zijn noot dan aan, de luit laat hem uitklinken.
+// De stukken klinken in de volgorde van "volgorde" en beginnen daarna opnieuw.
+// luit = bij het bouwen en in het menu. fluit = tijdens een golf: de fluit speelt de wijs, de luit tokkelt de bas (1.1.1).
+// eindbaas = het tempo in de laatste golf.
 const MUZIEK = {
   luit: {
     volume: 0.5, tel: 0.25, volgorde: ["a", "a", "b", "a", "c", "b"],
@@ -324,9 +326,12 @@ const MUZIEK = {
     c: { wijs: "D4 A3 D4 F4 . . | E4 . . C4 . . | F4 C4 F4 A4 . . | G4 . . E4 . . | A4 . G4 F4 . E4 | D4 . E4 F4 . G4 | A4 . . E4 . . | D4 . . . . .",
          bas:  "D3 . . . . .    | C3 . . G2 . . | F3 . . . . .    | C3 . . G3 . . | D3 . . A3 . .   | G2 . . D3 . .   | A2 . . E3 . . | D3 . . A2 . ." },
   },
-  trommels: {
-    volume: 0.55, tel: 0.17, eindbaas: 0.145,
-    maten: ["B . . t B . t .", "B . . t B . t t", "B . . t B . t .", "B . B t . t t t"],
+  fluit: {
+    volume: 0.55, tel: 0.22, eindbaas: 0.19, volgorde: ["a", "b"],
+    a: { wijs: "D5 . . E5 F5 . E5 . | D5 . C5 . A4 . . . | C5 . . D5 E5 . D5 . | C5 . B4 . G4 . . . | D5 . . E5 F5 . G5 . | A5 . G5 F5 E5 . C5 . | D5 . E5 . C5 . B4 . | D5 . . . . . . .",
+         bas:  "D3 . A3 . D4 . A3 . | F3 . C4 . F3 . C4 . | C3 . G3 . C4 . G3 . | G3 . D4 . G3 . D4 . | D3 . A3 . D4 . A3 . | F3 . C4 . C3 . G3 . | D3 . A3 . G3 . D4 . | D3 . A3 . D4 . . ." },
+    b: { wijs: "A5 . . G5 F5 . E5 . | F5 . G5 . A5 . . . | G5 . . F5 E5 . D5 . | E5 . F5 . G5 . . . | F5 . . E5 D5 . C5 . | D5 . E5 F5 E5 . C5 . | D5 . C5 . B4 . C5 . | D5 . . . . . . .",
+         bas:  "F3 . C4 . F3 . C4 . | D3 . A3 . D4 . A3 . | C3 . G3 . C4 . G3 . | C3 . G3 . E3 . G3 . | F3 . C4 . F3 . C4 . | D3 . A3 . C3 . G3 . | D3 . A3 . G3 . E3 . | D3 . A3 . D4 . . ." },
   },
 };
 
@@ -1044,18 +1049,21 @@ function geluid(naam) {
   }
 }
 
-// --- Muziek (1.1, N16): luit bij het bouwen en in het menu, trommels tijdens een golf ---
+// --- Muziek (1.1, N16): luit bij het bouwen en in het menu, fluit tijdens een golf (1.1.1) ---
 // stapMuziek() draait bij elk beeldje en zet de nootjes van de komende kwart seconde klaar.
 
 const TONEN = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const toonhoogte = n => 440 * 2 ** ((TONEN[n[0]] + (+n[1] + 1) * 12 - 69) / 12);   // "A4" wordt 440
 const nootjes = tekst => tekst.split(/[\s|]+/).filter(Boolean);
 const snaren = {};                 // elke toon van de luit wordt een keer uitgerekend en daarna hergebruikt
-let wijs = { wat: "", kraan: null, straks: 0, luit: 0, trom: 0 };   // wat er nu klinkt, en waar we zijn
+let wijs = { wat: "", kraan: null, straks: 0, luit: 0, fluit: 0 };   // wat er nu klinkt, en waar we zijn
 
-// De hele luitmelodie achter elkaar: per tel [wijs, bas]
-const LUITRIJ = MUZIEK.luit.volgorde.flatMap(k => { const s = MUZIEK.luit[k], bas = nootjes(s.bas); return nootjes(s.wijs).map((n, i) => [n, bas[i] || "."]); });
-const TROMRIJ = MUZIEK.trommels.maten.flatMap(nootjes);
+// Een heel muziekstuk achter elkaar: per tel [wijs, bas, hoeveel tellen de wijsnoot duurt]
+function maakRij(stuk) {
+  const rij = stuk.volgorde.flatMap(k => { const bas = nootjes(stuk[k].bas); return nootjes(stuk[k].wijs).map((n, i) => [n, bas[i] || "."]); });
+  return rij.map(([n, b], i) => { let duur = 1; while (duur < 8 && rij[i + duur] && rij[i + duur][0] === ".") duur++; return [n, b, duur]; });
+}
+const RIJEN = { luit: maakRij(MUZIEK.luit), fluit: maakRij(MUZIEK.fluit) };
 
 // Een getokkelde snaar: een korte ruis die rondloopt en steeds doffer wordt
 function snaar(n) {
@@ -1067,44 +1075,41 @@ function snaar(n) {
   for (let i = 0; i < lang; i++) d[i] = (d[i] - midden) * Math.min(1, (lang - i) / (sr * .2));
   return snaren[n] = b;
 }
-function speelBuffer(b, t, volume, filter, duur) {
-  const s = klank.createBufferSource(), k = klank.createGain(); s.buffer = b;
-  k.gain.setValueAtTime(volume, t); if (duur) k.gain.exponentialRampToValueAtTime(0.0001, t + duur);
-  if (filter) { const f = klank.createBiquadFilter(); f.type = filter[0]; f.frequency.value = filter[1]; s.connect(f); f.connect(k); } else s.connect(k);
-  k.connect(wijs.kraan); s.start(t); if (duur) s.stop(t + duur + .02);
+function tokkel(n, t, volume) {
+  const s = klank.createBufferSource(), k = klank.createGain(); s.buffer = snaar(n); k.gain.value = volume;
+  s.connect(k); k.connect(wijs.kraan); s.start(t);
 }
-function trom(t, hard) {           // grote trom: een lage toon die wegzakt, met een doffe klap
-  const o = klank.createOscillator(), k = klank.createGain(); o.frequency.setValueAtTime(125, t); o.frequency.exponentialRampToValueAtTime(52, t + .16);
-  k.gain.setValueAtTime(hard, t); k.gain.exponentialRampToValueAtTime(0.0001, t + .42); o.connect(k); k.connect(wijs.kraan); o.start(t); o.stop(t + .45);
-  speelBuffer(ruis, t, hard * .35, ["lowpass", 500], .1);
+// Een blokfluit: een bijna zuivere toon met een klein beetje trilling
+function fluit(n, t, duur) {
+  const k = klank.createGain(), l = klank.createOscillator(), hard = .2;
+  k.gain.setValueAtTime(0, t); k.gain.linearRampToValueAtTime(hard, t + .04); k.gain.setValueAtTime(hard, t + Math.max(.04, duur - .07)); k.gain.linearRampToValueAtTime(0, t + duur + .05);
+  k.connect(wijs.kraan); l.frequency.value = 5;
+  for (const [keer, deel] of [[1, 1], [2, .12], [3, .05]]) {
+    const o = klank.createOscillator(), g = klank.createGain(), d = klank.createGain();
+    o.frequency.value = toonhoogte(n) * keer; g.gain.value = deel; d.gain.value = toonhoogte(n) * keer * .004;
+    l.connect(d); d.connect(o.frequency); o.connect(g); g.connect(k); o.start(t); o.stop(t + duur + .1);
+  }
+  l.start(t); l.stop(t + duur + .1);
 }
 
 function stapMuziek() {
   if (!klank || klank.state !== "running") return;
   const nu = klank.currentTime;
-  const wat = !bewaard.muziek || stil || (G && G.klaar) ? "" : G && G.bezig && !pauze && $("scherm").hidden ? "trommels" : "luit";
+  const wat = !bewaard.muziek || stil || (G && G.klaar) ? "" : G && G.bezig && !pauze && $("scherm").hidden ? "fluit" : "luit";
   if (wat !== wijs.wat) {          // wisselen: het oude zacht wegdraaien, het nieuwe even later beginnen
     if (wijs.kraan) { const k = wijs.kraan; k.gain.setTargetAtTime(0, nu, .15); setTimeout(() => k.disconnect(), 1200); }
     wijs.wat = wat; wijs.kraan = null; if (!wat) return;
     wijs.kraan = klank.createGain(); wijs.kraan.gain.value = MUZIEK[wat].volume; wijs.kraan.connect(klank.destination);
-    wijs.straks = nu + (wat === "luit" ? 1.1 : .5); wijs.trom = 0; wijs.luit -= wijs.luit % 24;      // de luit gaat verder bij het begin van zijn regel
+    wijs.straks = nu + (wat === "luit" ? 1.1 : .5); wijs.luit -= wijs.luit % 24; wijs.fluit -= wijs.fluit % 32;      // elk gaat verder bij het begin van zijn regel
   }
   if (!wat) return;
   if (wijs.straks < nu) wijs.straks = nu + .05;
   while (wijs.straks < nu + .25) {
-    const t = wijs.straks;
-    if (wat === "luit") {
-      const [n, b] = LUITRIJ[wijs.luit++ % LUITRIJ.length];
-      if (n !== ".") speelBuffer(snaar(n), t + Math.random() * .012, .8 + Math.random() * .2);
-      if (b !== ".") speelBuffer(snaar(b), t, .7);
-      wijs.straks += MUZIEK.luit.tel;
-    } else {
-      const i = wijs.trom++ % TROMRIJ.length, n = TROMRIJ[i];
-      if (n === "B") trom(t, i % 8 ? .7 : 1);
-      if (n === "t") speelBuffer(ruis, t, .16, ["bandpass", 1900], .06);
-      if (i % 16 === 0) speelBuffer(snaar("D2"), t, .8);
-      wijs.straks += G.golf >= GOLVEN.length ? MUZIEK.trommels.eindbaas : MUZIEK.trommels.tel;
-    }
+    const t = wijs.straks, [n, b, duur] = RIJEN[wat][wijs[wat]++ % RIJEN[wat].length];
+    const tel = G && G.golf >= GOLVEN.length && MUZIEK[wat].eindbaas || MUZIEK[wat].tel;
+    if (n !== ".") wat === "fluit" ? fluit(n, t, duur * tel) : tokkel(n, t + Math.random() * .012, .8 + Math.random() * .2);
+    if (b !== ".") tokkel(b, t, .72);
+    wijs.straks += tel;
   }
 }
 
