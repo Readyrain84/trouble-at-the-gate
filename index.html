@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<!-- Trouble at the Gate, versie 0.1.1 (proef), 20 december 2026 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trouble at the Gate</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trouble at the Gate">
+<meta name="robots" content="noindex">                  <!-- vraagt zoekmachines het spel niet te tonen -->
+<link rel="apple-touch-icon" href="icoon.png">          <!-- het icoon op het beginscherm -->
+<link rel="icon" href="icoon.png">
+
+<!--
+  INHOUDSOPGAVE
+  Zoek op "HOOFDSTUK" plus het nummer om ergens heen te springen.
+
+    Opmaak (kleuren, knoppen, schermen)      direct hieronder
+    De knoppen en schermen zelf              na de opmaak
+    HOOFDSTUK 1   Instellingen               << HIER PAS JE HET SPEL AAN
+    HOOFDSTUK 2   Hulpjes
+    HOOFDSTUK 3   Bewaren en laden
+    HOOFDSTUK 4   De weg
+    HOOFDSTUK 5   Het potje en de spelregels
+    HOOFDSTUK 6   Tekenen
+    HOOFDSTUK 7   Knoppen, menu en tikken
+    HOOFDSTUK 8   De klok
+    Het lettertype                           helemaal onderaan (niet aankomen)
+-->
+
+<style>
+/* ---------- Opmaak: kleuren ----------
+   Verander je hier een kleur, dan verandert die in alle knoppen en balken.
+   De kleuren van de kaart zelf staan in hoofdstuk 1 (KLEUR). */
+:root{
+  color-scheme: light;
+  --perkament:#f2e4c1; --inkt:#2e2016; --blauw:#2857a4; --rood:#b3261e; --goud:#e0ac2b;
+  --sier:"Grenze Gotisch","Palatino","Georgia",serif;          /* sierletters, met reserve (N15) */
+  --gewoon:-apple-system,system-ui,"Segoe UI",sans-serif;      /* kleine uitleg (N15) */
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+
+/* Het scherm: bovenbalk, kaart en onderbalk onder elkaar. Niets kan scrollen of zoomen. */
+html,body{height:100%; margin:0; overflow:hidden; overscroll-behavior:none; background:var(--inkt)}
+body{position:fixed; inset:0; display:flex; flex-direction:column; color:var(--inkt);
+  font:16px/1.4 var(--gewoon); touch-action:manipulation;
+  -webkit-user-select:none; user-select:none; -webkit-touch-callout:none}
+[hidden]{display:none!important}
+
+/* ---------- Bovenbalk: goud, poort, golf ---------- */
+#boven{display:flex; justify-content:space-between; align-items:center; gap:8px;
+  padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 16px) 8px calc(env(safe-area-inset-left) + 16px);
+  background:var(--perkament); border-bottom:3px solid var(--goud); font:700 24px/1 var(--sier)}
+#boven div{display:flex; align-items:center; gap:6px; white-space:nowrap}
+#boven svg{width:22px; height:22px; flex:none}
+
+/* ---------- De kaart ---------- */
+#veld{position:relative; flex:1; min-height:0; overflow:hidden; background:#86ab55}
+#kaart{position:absolute; inset:0; width:100%; height:100%; display:block}
+
+/* De heraut en de aanwijzing: twee lintjes boven de kaart. Je tikt er dwars doorheen. */
+#heraut,#tip{position:absolute; left:50%; transform:translateX(-50%); width:max-content; max-width:92%;
+  text-align:center; pointer-events:none; background:var(--perkament); border:2px solid var(--inkt); border-radius:6px}
+#heraut{top:10px; padding:8px 16px; font:600 22px/1.1 var(--sier); opacity:0; transition:opacity .3s}
+#heraut.aan{opacity:1}
+#tip{bottom:10px; padding:6px 12px; font-size:15px}
+
+/* Het lint dat verschijnt als het spel op pauze staat */
+#pauzelint{position:absolute; top:10px; left:50%; transform:translateX(-50%); width:min(92%,340px);
+  display:flex; align-items:center; gap:12px; padding:8px 8px 8px 14px;
+  background:var(--perkament); border:2px solid var(--inkt); border-radius:6px; font-size:14px; line-height:1.3}
+#pauzelint b{display:block; font:700 24px/1 var(--sier)}
+#pauzelint div:first-child{flex:1}
+
+/* ---------- De keuzekring rond een bouwplek ---------- */
+.keuze{position:absolute; width:76px; height:76px; margin:-38px 0 0 -38px; border-radius:50%;
+  background:var(--perkament); border:3px solid var(--inkt); text-align:center; cursor:pointer}
+.keuze canvas{display:block; width:44px; height:44px; margin:2px auto -4px}
+.keuze span{font:700 19px/1 var(--sier)}
+.keuze.gekozen{background:var(--goud); border-color:var(--blauw); border-width:4px}
+.keuze.teduur{filter:grayscale(1); opacity:.75}
+
+/* ---------- Onderbalk: pauze, hoorn, dubbele snelheid ---------- */
+#onder{display:flex; gap:10px; align-items:stretch; background:var(--perkament); border-top:3px solid var(--goud);
+  padding:10px calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 14px)}
+.knop{display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:56px; min-width:64px;
+  padding:6px 14px; border:2px solid var(--inkt); border-radius:8px; background:#fff6dc; text-align:center;
+  font:700 23px/1 var(--sier); cursor:pointer}
+.knop small{font:500 13px/1.2 var(--gewoon); margin-top:3px}
+.knop:active{transform:translateY(2px)}
+.knop:focus-visible,.keuze:focus-visible{outline:3px solid var(--blauw); outline-offset:2px}
+.knop.hoofd{background:var(--blauw); color:#fff}
+.knop.aan{background:var(--goud)}
+.knop.uit{opacity:.5}
+#hoorn{flex:1}
+
+/* ---------- Beginscherm en eindscherm ---------- */
+#scherm{position:absolute; inset:0; z-index:5; overflow:auto; display:flex; padding:20px;
+  padding-top:calc(env(safe-area-inset-top) + 20px); padding-bottom:calc(env(safe-area-inset-bottom) + 20px);
+  background:rgba(46,32,22,.6)}
+#blad{margin:auto; width:min(100%,360px); padding:24px 20px 16px; text-align:center; background:var(--perkament);
+  border:3px solid var(--inkt); border-radius:6px; box-shadow:inset 0 0 0 5px var(--perkament), inset 0 0 0 8px var(--goud)}
+#blad h1{margin:4px 0 8px; font:700 46px/.95 var(--sier)}
+#blad p{margin:0 0 14px}
+#blad .knop{width:100%; margin-top:10px}
+#blad .klein{margin:14px 0 0; font-size:14px}
+#waarschuwing{color:#fff; background:var(--rood); padding:8px 14px; font-size:14px; text-align:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ========== De knoppen en schermen ==========
+     Knoppen zijn gewone blokken (div), omdat echte knoppen op de iPhone niet goed meegroeien met lange tekst. -->
+<div id="waarschuwing" role="alert" hidden></div>
+<div id="boven">
+  <div aria-label="Gold"><svg viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="#e0ac2b" stroke="#2e2016" stroke-width="2"/><path d="M6 14V8l2.5 2.5L11 7l2.500 3.500L16 8v6z" fill="#2e2016"/></svg><span id="tGoud">0</span></div>
+  <div aria-label="Gate"><svg viewBox="0 0 22 22"><path d="M2 20V3h4v3h3V3h4v3h3V3h4v17z" fill="#b9b2a3" stroke="#2e2016" stroke-width="2"/><path d="M7 20v-5a4 4 0 0 1 8 0v5z" fill="#2e2016"/></svg><span id="tPoort">100</span></div>
+  <div>Wave <span id="tGolf">0/3</span></div>
+</div>
+<div id="veld">
+  <canvas id="kaart"></canvas>
+  <div id="kring"></div>
+  <div id="tip" hidden></div>
+  <div id="heraut" role="status"></div>
+  <div id="pauzelint" hidden>
+    <div><b>Paused</b>You can still build.<br><span id="tSoepel"></span></div>
+    <div id="menu" class="knop" role="button" tabindex="0">Menu</div>
+  </div>
+</div>
+<div id="onder">
+  <div id="pauze" class="knop" role="button" tabindex="0">Pause</div>
+  <div id="hoorn" class="knop hoofd" role="button" tabindex="0"><span id="tHoorn"></span><small id="tHoornKlein"></small></div>
+  <div id="snel" class="knop" role="button" tabindex="0" aria-label="Double speed">2x</div>
+</div>
+<div id="scherm"><div id="blad"></div></div>
+
+<script>
+"use strict";
+
+/* ====================================================================
+   HOOFDSTUK 1   INSTELLINGEN
+   Hier pas je het spel aan. Verander alleen getallen en teksten tussen
+   aanhalingstekens, en laat de komma's en haakjes staan.
+   De kaart is 360 breed en 600 hoog. Afstanden zijn in die maat:
+   een bereik van 90 is bijvoorbeeld een kwart van de breedte.
+   ==================================================================== */
+
+const VERSIE = "0.1.1";   // 0.1.1: zelfde spel als 0.1, met eigen icoon voor het eigen webadres (P3)
+
+// --- Het potje ---
+const START = {
+  goud: 220,            // goud aan het begin. Hoger = makkelijker (P4)
+  poort: 100,           // punten van de poort. Bij 0 heb je verloren
+  goudPerGolf: 45,      // vast bedrag na elke gewonnen golf (G1)
+};
+
+// --- Torens ---
+// Nieuwe toren? Kopieer een blok, geef het een eigen naam en teken hem in hoofdstuk 6.
+const TORENS = {
+  archer: {
+    naam: "Archer Tower",
+    prijs: 60,          // kosten in goud
+    schade: 9,          // levens eraf per pijl
+    bereik: 98,         // hoe ver hij kan schieten
+    tempo: 0.8,         // seconden tussen twee pijlen. Lager = sneller
+    pijlsnelheid: 330,  // hoe snel de pijl vliegt
+  },
+};
+
+// --- Vijanden ---
+const VIJANDEN = {
+  footman: {
+    naam: "Footman", meervoud: "Footmen",
+    levens: 42,         // hoeveel schade hij kan hebben
+    snelheid: 40,       // afstand per seconde
+    poortschade: 5,     // punten die de poort verliest
+    goud: 3,            // wat je krijgt als je hem verslaat
+  },
+};
+
+// --- Golven ---
+// soort = naam uit VIJANDEN, aantal = hoeveel, tussen = seconden tussen twee vijanden.
+// heraut = de aankondiging (N14).
+const GOLVEN = [
+  { groepen: [{ soort: "footman", aantal: 8,  tussen: 1.5 }], heraut: "Hark! Men with pointy sticks upon the road!" },
+  { groepen: [{ soort: "footman", aantal: 18, tussen: 0.9 }], heraut: "They return, and they have brought friends!" },
+  { groepen: [{ soort: "footman", aantal: 32, tussen: 0.55 }], heraut: "Good heavens. They have brought everyone." },
+];
+
+// --- De kaart ---
+// weg = de punten waar de weg langs slingert, van boven naar de poort.
+// plekken = de bouwplekken. Hou ze minstens 36 van het midden van de weg.
+// Geef een plek nooit een andere naam: bewaarde potjes onthouden torens op naam.
+const KAART = {
+  naam: "Green Valley", breedte: 360, hoogte: 600,
+  weg: [[90,-100],[90,-20],[92,60],[180,92],[268,118],[276,195],[180,226],[92,256],[92,336],[180,360],[272,384],[272,456],[190,484],[180,548]],
+  plekken: {
+    hilltop:   [180, 44],  northBend: [322, 92],  westBend:  [38, 104],  orchard:  [118, 168],
+    meadow:    [200, 166], eastBend:  [322, 226], westField: [40, 296],  hollow:   [158, 294],
+    oak:       [236, 300], southBend: [322, 420], gateWest:  [106, 470],
+  },
+};
+
+// --- Kleuren van de kaart (U3: jij blauw, vijand rood, goud voor geld, groen gras) ---
+const KLEUR = { inkt:"#2e2016", gras:"#86ab55", grasDonker:"#6d9242", weg:"#dcc08a", water:"#6fa6b8",
+  steen:"#c9c1b0", steenDonker:"#a1988a", hout:"#8b5a2b", blauw:"#2857a4", rood:"#b3261e", goud:"#e0ac2b", huid:"#efc79d" };
+
+/* ====================================================================
+   HOOFDSTUK 2   HULPJES
+   Kleine gereedschappen die de rest gebruikt. Hier hoef je niets te wijzigen.
+   ==================================================================== */
+
+const $ = id => document.getElementById(id);
+
+// Toeval met een vast beginpunt: hetzelfde beginpunt geeft altijd hetzelfde potje. Zo zijn fouten te herhalen.
+function toeval() {
+  G.zaad = (G.zaad + 0x6D2B79F5) | 0;
+  let t = Math.imul(G.zaad ^ (G.zaad >>> 15), 1 | G.zaad);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+// Laat een blok werken als knop, ook met een toetsenbord.
+function alsKnop(el, doe) {
+  el.addEventListener("click", doe);
+  el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); doe(e); } });
+}
+
+/* ====================================================================
+   HOOFDSTUK 3   BEWAREN EN LADEN
+   Alles staat op de telefoon zelf, onder de naam BEWAARNAAM.
+   - Niets gevonden: begin met een schone lei.
+   - Wel iets gevonden, maar niet te lezen: afblijven, en het de speler melden.
+   - Ontbrekende velden worden aangevuld, onbekende velden blijven staan.
+     Daardoor maakt een nieuwe versie oude voortgang niet kapot.
+   ==================================================================== */
+
+const BEWAARNAAM = "trouble-at-the-gate";
+let bewaard = { formaat: 1, geopend: 0, gewonnen: 0, bestePoort: 0, potje: null };
+let bewaarstand = "goed";          // "goed", "onleesbaar" of "mislukt"
+
+function laden() {
+  let tekst;
+  try { tekst = localStorage.getItem(BEWAARNAAM); }
+  catch (e) { bewaarstand = "mislukt"; return; }
+  if (tekst === null) return;      // nog niets bewaard
+  try {
+    const d = JSON.parse(tekst);
+    if (!d || typeof d !== "object" || Array.isArray(d)) throw 0;
+    bewaard = { ...bewaard, ...d };
+    if (bewaard.potje && !potjeKlopt(bewaard.potje)) throw 0;
+  } catch (e) { bewaarstand = "onleesbaar"; bewaard.potje = null; }
+}
+
+// Kijkt of een bewaard potje alles heeft wat het spel nodig heeft.
+function potjeKlopt(p) {
+  return Number.isFinite(p.goud) && Number.isFinite(p.poort) && Number.isInteger(p.golf) && p.golf <= GOLVEN.length
+    && p.torens && typeof p.torens === "object" && Array.isArray(p.vijanden) && Array.isArray(p.wachtrij);
+}
+
+function bewaar() {
+  if (bewaarstand === "onleesbaar") return;         // nooit over onleesbare gegevens heen schrijven
+  if (G && !G.proefdrukte) bewaard.potje = G.klaar ? null : G;
+  try { localStorage.setItem(BEWAARNAAM, JSON.stringify(bewaard)); bewaarstand = "goed"; }
+  catch (e) { bewaarstand = "mislukt"; }            // het spel gaat door en probeert het later opnieuw
+  toonWaarschuwing();
+}
+
+function toonWaarschuwing() {
+  const t = bewaarstand === "mislukt" ? "Saving does not work here. You can play, but progress may be lost."
+    : bewaarstand === "onleesbaar" ? "Your saved game could not be read. It has been left untouched, so nothing is being saved now." : "";
+  if ($("waarschuwing").textContent !== t) { $("waarschuwing").textContent = t; $("waarschuwing").hidden = !t; }
+}
+
+/* ====================================================================
+   HOOFDSTUK 4   DE WEG
+   Maakt van de punten in KAART.weg een vloeiende lijn. Een vijand onthoudt
+   alleen hoe ver hij is; plekOpWeg() rekent uit waar dat op de kaart is.
+   ==================================================================== */
+
+const WEG = [];                    // lijst van [x, y, afstand vanaf het begin]
+{
+  const p = KAART.weg, n = p.length, stukjes = 14;
+  for (let i = 0; i < n - 1; i++) {
+    const a = p[Math.max(i - 1, 0)], b = p[i], c = p[i + 1], d = p[Math.min(i + 2, n - 1)];
+    for (let k = i ? 1 : 0; k <= stukjes; k++) {
+      const t = k / stukjes, kromme = m => 0.5 * (2*b[m] + (c[m]-a[m])*t + (2*a[m]-5*b[m]+4*c[m]-d[m])*t*t + (3*b[m]-a[m]-3*c[m]+d[m])*t*t*t);
+      const x = kromme(0), y = kromme(1), v = WEG[WEG.length - 1];
+      WEG.push([x, y, v ? v[2] + Math.hypot(x - v[0], y - v[1]) : 0]);
+    }
+  }
+}
+const WEGLENGTE = WEG[WEG.length - 1][2];
+
+function plekOpWeg(afstand) {
+  let laag = 0, hoog = WEG.length - 1;
+  while (hoog - laag > 1) { const m = (laag + hoog) >> 1; if (WEG[m][2] <= afstand) laag = m; else hoog = m; }
+  const a = WEG[laag], b = WEG[hoog], t = Math.min(1, (afstand - a[2]) / (b[2] - a[2] || 1));
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+}
+
+/* ====================================================================
+   HOOFDSTUK 5   HET POTJE EN DE SPELREGELS
+   G is het hele potje: goud, poort, torens, vijanden. Alles in G wordt bewaard.
+   stap(dt) laat het spel een klein stukje tijd verdergaan (dt in seconden).
+   ==================================================================== */
+
+let G = null;                      // het lopende potje
+let wolkjes = [];                  // stofwolkjes: alleen voor het oog, niet bewaard
+let schok = 0;                     // hoe hard de poort nu trilt
+
+function nieuwPotje(zaad) {
+  G = { goud: START.goud, poort: START.poort, golf: 0,       // golf = aantal opgeroepen golven
+        bezig: false, klaar: false, gewonnen: false,
+        zaad: zaad ?? (Date.now() | 0), volgendId: 1, tijd: 0,
+        torens: {},                // per bouwplek op naam: { soort, wacht }
+        vijanden: [], pijlen: [], wachtrij: [] };
+  wolkjes = []; schok = 0;
+}
+
+// De hoorn: zet de vijanden van de volgende golf in de wachtrij.
+function blaasHoorn() {
+  if (!G || G.bezig || G.klaar || G.golf >= GOLVEN.length) return false;
+  const golf = GOLVEN[G.golf];
+  G.golf++; G.bezig = true; G.wachtrij = [];
+  let t = 0;
+  for (const g of golf.groepen) for (let i = 0; i < g.aantal; i++) { G.wachtrij.push({ soort: g.soort, over: t }); t += g.tussen; }
+  roep(golf.heraut);
+  bewaar();
+  return true;
+}
+
+function bouw(plek, soort) {
+  if (!G || G.klaar || G.torens[plek] || !KAART.plekken[plek] || G.goud < TORENS[soort].prijs) return false;
+  G.goud -= TORENS[soort].prijs;
+  G.torens[plek] = { soort, wacht: 0 };
+  stofOp(KAART.plekken[plek][0], KAART.plekken[plek][1], false);
+  bewaar();
+  return true;
+}
+
+function stap(dt) {
+  if (!G || G.klaar) return;
+  G.tijd += dt;
+
+  // Nieuwe vijanden komen de weg op
+  for (const w of G.wachtrij) w.over -= dt;
+  while (G.wachtrij.length && G.wachtrij[0].over <= 0) zetVijandOpWeg(G.wachtrij.shift().soort);
+
+  // Vijanden lopen; wie het einde haalt, beschadigt de poort
+  for (const v of G.vijanden) {
+    const s = VIJANDEN[v.soort];
+    v.afstand += s.snelheid * dt;
+    if (v.afstand >= WEGLENGTE) {
+      v.weg = true; schok = 1;
+      if (!G.proefdrukte) G.poort = Math.max(0, G.poort - s.poortschade);
+      const [x, y] = plekOpWeg(WEGLENGTE); stofOp(x, y, false);
+    } else { const [x, y] = plekOpWeg(v.afstand); v.x = x + v.naast; v.y = y + v.naast * 0.4; }
+  }
+
+  // Torens schieten op de voorste vijand binnen bereik (T6: First)
+  for (const naam in G.torens) {
+    const t = G.torens[naam], s = TORENS[t.soort], p = KAART.plekken[naam];
+    if (!s || !p) continue;                        // onbekend uit een andere versie: overslaan, wel bewaren
+    t.wacht -= dt;
+    if (t.wacht > 0) continue;
+    let doel = null;
+    for (const v of G.vijanden)
+      if (!v.weg && Math.hypot(v.x - p[0], v.y - p[1]) <= s.bereik && (!doel || v.afstand > doel.afstand)) doel = v;
+    if (doel) { G.pijlen.push({ x: p[0], y: p[1] - 30, doel: doel.id, schade: s.schade, snelheid: s.pijlsnelheid }); t.wacht = s.tempo; }
+    else t.wacht = 0;
+  }
+
+  // Pijlen vliegen naar hun doel
+  for (const a of G.pijlen) {
+    const v = G.vijanden.find(v => v.id === a.doel && !v.weg);
+    if (!v) { a.weg = true; continue; }
+    const dx = v.x - a.x, dy = v.y - 12 - a.y, ver = Math.hypot(dx, dy), vlieg = a.snelheid * dt;
+    a.hoek = Math.atan2(dy, dx);
+    if (ver > vlieg) { a.x += dx / ver * vlieg; a.y += dy / ver * vlieg; continue; }
+    a.weg = true; v.levens -= a.schade;
+    if (v.levens <= 0) { v.weg = true; G.goud += VIJANDEN[v.soort].goud; stofOp(v.x, v.y, true); }
+  }
+
+  G.vijanden = G.vijanden.filter(v => !v.weg);
+  G.pijlen = G.pijlen.filter(a => !a.weg);
+
+  // Verloren, golf voorbij of gewonnen?
+  if (G.poort <= 0) return eindig(false);
+  if (G.bezig && !G.wachtrij.length && !G.vijanden.length) {
+    if (G.proefdrukte) return eindig(true);
+    G.bezig = false; G.pijlen = []; G.goud += START.goudPerGolf;
+    if (G.golf >= GOLVEN.length) return eindig(true);
+    roep("The road is quiet. +" + START.goudPerGolf + " gold");
+    bewaar();
+  }
+}
+
+function zetVijandOpWeg(soort) {
+  const naast = (toeval() - 0.5) * 16;             // loopt iets links of rechts van het midden
+  const [x, y] = plekOpWeg(0);
+  G.vijanden.push({ id: G.volgendId++, soort, afstand: 0, levens: VIJANDEN[soort].levens, naast, x: x + naast, y });
+}
+
+function eindig(gewonnen) {
+  G.klaar = true; G.gewonnen = gewonnen;
+  if (gewonnen && !G.proefdrukte) { bewaard.gewonnen++; bewaard.bestePoort = Math.max(bewaard.bestePoort, G.poort); }
+  sluitKring(); bewaar(); toonEinde();
+}
+
+function stofOp(x, y, munt) { if (wolkjes.length < 60) wolkjes.push({ x, y, munt, oud: 0 }); }
+
+/* ====================================================================
+   HOOFDSTUK 6   TEKENEN
+   De weg zie je van boven, torens en figuren van voren (U2).
+   De ondergrond wordt een keer getekend en daarna hergebruikt; dat is sneller.
+   Een toren of vijand anders tekenen? Zoek de functie met die naam.
+   ==================================================================== */
+
+const doek = $("kaart"), pen = doek.getContext("2d");
+const grond = document.createElement("canvas");
+let schaal = 1, randX = 0, randY = 0, scherpte = 1, breed = 0, hoog = 0, grondStand = -1;
+
+// Past de kaart in het scherm: onderaan tegen de poort, met gras in de ruimte die overblijft.
+function meet() {
+  const r = $("veld").getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  breed = r.width; hoog = r.height; scherpte = Math.min(window.devicePixelRatio || 1, 3);
+  doek.width = grond.width = Math.round(breed * scherpte);
+  doek.height = grond.height = Math.round(hoog * scherpte);
+  schaal = Math.min(breed / KAART.breedte, hoog / KAART.hoogte);
+  randX = (breed - KAART.breedte * schaal) / 2; randY = hoog - KAART.hoogte * schaal;
+  grondStand = -1;
+  if (kringPlek) openKring(kringPlek);
+}
+const naarScherm = (x, y) => [x * schaal + randX, y * schaal + randY];
+const naarKaart = (x, y) => [(x - randX) / schaal, (y - randY) / schaal];
+function kaartmaat(c) { c.setTransform(scherpte * schaal, 0, 0, scherpte * schaal, randX * scherpte, randY * scherpte); c.lineJoin = c.lineCap = "round"; }
+
+// Hulpjes om vormen met een inktrand te tekenen
+function vorm(c, punten, kleur, rand = 1.6) {
+  c.beginPath(); punten.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath();
+  c.fillStyle = kleur; c.fill(); if (rand) { c.lineWidth = rand; c.strokeStyle = KLEUR.inkt; c.stroke(); }
+}
+const blok = (c, x, y, b, h, kleur, rand) => vorm(c, [[x, y], [x + b, y], [x + b, y + h], [x, y + h]], kleur, rand);
+function rond(c, x, y, r, kleur, rand = 1.6) {
+  c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = kleur; c.fill();
+  if (rand) { c.lineWidth = rand; c.strokeStyle = KLEUR.inkt; c.stroke(); }
+}
+function lijn(c, punten, kleur, dikte) {
+  c.beginPath(); punten.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+  c.strokeStyle = kleur; c.lineWidth = dikte; c.stroke();
+}
+
+// Vier stadia van schade aan de poort (V9): 0 = heel, 3 = bijna kapot
+const poortStand = () => !G ? 0 : G.poort > 75 ? 0 : G.poort > 50 ? 1 : G.poort > 25 ? 2 : 3;
+
+function tekenGrond() {
+  const c = grond.getContext("2d");
+  c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = KLEUR.gras; c.fillRect(0, 0, grond.width, grond.height);
+  kaartmaat(c);
+  // Graspolletjes, altijd op dezelfde plek
+  for (let i = 0; i < 260; i++) {
+    const x = (i * 137.5) % 900 - 270, y = (i * 89.3) % 740 - 130;
+    lijn(c, [[x - 3, y - 4], [x, y], [x + 1, y - 6]], KLEUR.grasDonker, 1.2);
+  }
+  // Beek met vijver
+  const beek = Array.from({ length: 60 }, (_, i) => [-400 + i * 10, 412 + Math.sin(i / 4.5) * 9 + i / 6]);
+  lijn(c, beek, KLEUR.inkt, 13); c.beginPath(); c.ellipse(196, 426, 31, 17, 0, 0, 7); c.lineWidth = 3; c.strokeStyle = KLEUR.inkt; c.stroke();
+  lijn(c, beek, KLEUR.water, 10); c.fillStyle = KLEUR.water; c.fill();
+  c.beginPath(); c.ellipse(196, 426, 31, 17, 0, 0, 7); c.fill();
+  lijn(c, [[182, 424], [192, 424]], "#fff", 1.5); lijn(c, [[200, 431], [212, 431]], "#fff", 1.5);
+  // De weg: eerst een inktrand, dan het zand
+  lijn(c, WEG, KLEUR.inkt, 37); lijn(c, WEG, KLEUR.weg, 33);
+  for (let a = 20; a < WEGLENGTE; a += 23) { const [x, y] = plekOpWeg(a); rond(c, x + Math.sin(a) * 11, y + Math.cos(a * 2) * 4, 1.6, "#b7965c", 0); }
+  // Bomen
+  for (const [x, y] of [[18,30],[345,30],[14,236],[346,168],[345,330],[306,320],[24,372],[20,470],[52,500],[336,492],[140,128],[-30,130],[-40,330],[395,120],[400,400],[-70,450],[440,260]]) {
+    blok(c, x - 2, y, 4, 10, KLEUR.hout, 1.2); rond(c, x, y - 6, 11, "#4f7d3a");
+  }
+  tekenMolen(c, 34, 196);
+  for (const naam in KAART.plekken) {             // lege bouwplekken
+    const [x, y] = KAART.plekken[naam];
+    c.beginPath(); c.ellipse(x, y, 20, 14, 0, 0, 7); c.fillStyle = "#c8b184"; c.fill();
+    c.lineWidth = 1.8; c.strokeStyle = KLEUR.inkt; c.setLineDash([4, 4]); c.stroke(); c.setLineDash([]);
+  }
+  tekenKasteel(c, poortStand());
+  grondStand = poortStand();
+}
+
+function tekenMolen(c, x, y) {
+  vorm(c, [[x - 11, y + 20], [x - 7, y - 12], [x + 7, y - 12], [x + 11, y + 20]], "#efe3c8");
+  vorm(c, [[x - 10, y - 11], [x, y - 24], [x + 10, y - 11]], KLEUR.hout); blok(c, x - 3.5, y + 9, 7, 11, KLEUR.hout, 1.2);
+  for (let i = 0; i < 4; i++) {
+    c.save(); c.translate(x, y - 11); c.rotate(i * Math.PI / 2 + 0.5); blok(c, 2, -3, 21, 6, "#fff6dc", 1.2); c.restore();
+  }
+  rond(c, x, y - 11, 2.5, KLEUR.inkt, 0);
+}
+
+function tekenKasteel(c, stand) {
+  const top = 552;
+  for (let x = -600; x < 960; x += 24) {           // kantelen; bij schade vallen er gaten
+    const midden = Math.abs(x + 8 - 180);
+    if (midden < 44 || (stand >= 2 && midden < 80 && x % 48 === 0)) continue;
+    blok(c, x, top - 9, 15, 12, KLEUR.steen);
+  }
+  blok(c, -700, top, 1800, 80, KLEUR.steen);
+  for (let r = 0; r < 4; r++) for (let x = -590 + (r % 2) * 14; x < 960; x += 28) lijn(c, [[x, top + 8 + r * 12], [x + 12, top + 8 + r * 12]], KLEUR.steenDonker, 1.4);
+  for (const x of [128, 204]) {                    // twee torens naast de poort
+    blok(c, x, top - 26, 28, 90, KLEUR.steen);
+    for (let k = 0; k < 3; k++) if (!(stand >= 1 && x === 204 && k === 2) && !(stand === 3 && x === 128 && k < 2)) blok(c, x - 2 + k * 11.500, top - 35, 9, 10, KLEUR.steen);
+    blok(c, x + 11, top - 12, 5, 11, KLEUR.inkt, 0);
+    if (stand < 3) { lijn(c, [[x + 14, top - 34], [x + 14, top - 56]], KLEUR.inkt, 2); vorm(c, [[x + 14, top - 56], [x + 30, top - 51], [x + 14, top - 45]], KLEUR.blauw, 1.4); }
+  }
+  c.beginPath(); c.moveTo(156, 620); c.lineTo(156, 566); c.arc(180, 566, 24, Math.PI, 0); c.lineTo(204, 620); c.closePath();
+  c.fillStyle = KLEUR.inkt; c.fill();
+  for (let i = 0; i < 5; i++) {                    // planken van de deur; per stadium verdwijnt er een
+    if ((stand >= 2 && i === 3) || (stand >= 3 && (i === 1 || i === 2))) continue;
+    const x = 159 + i * 8.6, h = [558, 549, 546, 549, 558][i];
+    blok(c, x, h + (stand >= 1 && i === 3 ? 14 : 0), 7.6, 70, KLEUR.hout, 1);
+  }
+  if (stand < 3) { lijn(c, [[158, 572], [202, 572]], KLEUR.inkt, 3); lijn(c, [[158, 590], [202, 590]], KLEUR.inkt, 3); }
+  // Scheuren
+  if (stand >= 1) lijn(c, [[218, 530], [213, 541], [221, 550], [216, 564]], KLEUR.inkt, 1.8);
+  if (stand >= 2) { lijn(c, [[140, 534], [146, 546], [138, 558], [143, 572]], KLEUR.inkt, 1.8); lijn(c, [[250, 553], [244, 568], [252, 580]], KLEUR.inkt, 1.8); }
+  if (stand >= 3) { lijn(c, [[104, 553], [112, 568], [102, 582]], KLEUR.inkt, 2); for (const [x, y] of [[150, 546], [214, 548], [196, 544]]) vorm(c, [[x - 5, y], [x, y - 6], [x + 6, y]], KLEUR.steenDonker, 1.3); }
+}
+
+// Archer Tower. (x, y) is het midden van de bouwplek.
+function tekenArcher(c, x, y) {
+  c.beginPath(); c.ellipse(x, y + 4, 18, 8, 0, 0, 7); c.fillStyle = "rgba(46,32,22,.3)"; c.fill();
+  vorm(c, [[x - 13, y + 5], [x - 10, y - 24], [x + 10, y - 24], [x + 13, y + 5]], KLEUR.steen);
+  for (const [a, b] of [[-6, -14], [2, -8], [-8, -2], [4, 0]]) lijn(c, [[x + a, y + b], [x + a + 5, y + b]], KLEUR.steenDonker, 1.4);
+  blok(c, x - 2, y - 17, 4, 10, KLEUR.inkt, 0);
+  // schutter met blauwe kap en boog
+  blok(c, x - 5, y - 36, 10, 12, KLEUR.blauw); rond(c, x, y - 39, 5, KLEUR.huid); vorm(c, [[x - 6, y - 39], [x, y - 48], [x + 6, y - 39]], KLEUR.blauw);
+  c.beginPath(); c.arc(x + 7, y - 33, 8, -1.2, 1.2); c.strokeStyle = KLEUR.hout; c.lineWidth = 2.2; c.stroke();
+  for (const k of [-13, -4, 5]) blok(c, x + k, y - 29, 8, 8, KLEUR.steen);
+}
+const TEKENTOREN = { archer: tekenArcher };
+
+// Voetvolk: rood wambuis, helm, schild en speer. (x, y) zijn de voeten.
+function tekenFootman(c, v) {
+  const { x, y } = v, pas = Math.sin(v.afstand * 0.35) * 3.500, wip = -Math.abs(pas) * 0.4;
+  lijn(c, [[x - 2.5, y - 8], [x - 2.5 + pas, y]], KLEUR.inkt, 2.6); lijn(c, [[x + 2.5, y - 8], [x + 2.5 - pas, y]], KLEUR.inkt, 2.6);
+  lijn(c, [[x + 8, y + wip], [x + 8, y - 30 + wip]], KLEUR.hout, 1.8); vorm(c, [[x + 5.5, y - 29 + wip], [x + 8, y - 36 + wip], [x + 10.5, y - 29 + wip]], KLEUR.steen, 1);
+  blok(c, x - 5.5, y - 18 + wip, 11, 11, KLEUR.rood, 1.4);
+  rond(c, x, y - 21.5 + wip, 4.8, KLEUR.huid, 1.3);
+  c.beginPath(); c.arc(x, y - 22.500 + wip, 5.2, Math.PI, 0); c.closePath(); c.fillStyle = KLEUR.steenDonker; c.fill(); c.lineWidth = 1.3; c.strokeStyle = KLEUR.inkt; c.stroke();
+  rond(c, x - 6, y - 12 + wip, 4.2, KLEUR.goud, 1.3);
+}
+const TEKENVIJAND = { footman: tekenFootman };
+
+function teken(klok) {
+  if (!breed) return;
+  if (grondStand !== poortStand()) tekenGrond();
+  pen.setTransform(1, 0, 0, 1, 0, 0);
+  pen.drawImage(grond, Math.round(Math.sin(klok * 60) * schok * 3 * scherpte), 0);
+  kaartmaat(pen);
+  if (!G) return;
+
+  // Lege plekken waar je nu iets kunt betalen, krijgen een hamertje dat zacht wipt
+  if (!G.klaar && G.goud >= TORENS.archer.prijs) for (const naam in KAART.plekken) if (!G.torens[naam]) {
+    const [x, y] = KAART.plekken[naam], w = Math.sin(klok * 3 + x) * 1.5;
+    lijn(pen, [[x - 5, y + 6 + w], [x + 4, y - 5 + w]], KLEUR.inkt, 5); lijn(pen, [[x - 5, y + 6 + w], [x + 4, y - 5 + w]], KLEUR.hout, 2.6);
+    pen.save(); pen.translate(x + 4, y - 6 + w); pen.rotate(0.9); blok(pen, -7, -3.500, 14, 7, KLEUR.blauw); pen.restore();
+  }
+
+  // Bereik van de gekozen plek of toren
+  const kies = kringPlek || bekeken;
+  const soort = kies && (G.torens[kies]?.soort || kringKeuze);
+  if (kies && TORENS[soort]) {
+    const [x, y] = KAART.plekken[kies];
+    pen.beginPath(); pen.arc(x, y, TORENS[soort].bereik, 0, 7); pen.fillStyle = "rgba(40,87,164,.2)"; pen.fill();
+    pen.lineWidth = 2.5; pen.strokeStyle = KLEUR.blauw; pen.stroke();
+  } else if (kies) { const [x, y] = KAART.plekken[kies]; pen.beginPath(); pen.ellipse(x, y, 23, 17, 0, 0, 7); pen.lineWidth = 4; pen.strokeStyle = KLEUR.blauw; pen.stroke(); }
+
+  // Torens en vijanden van achter naar voren, zodat ze elkaar goed bedekken
+  const alles = G.vijanden.map(v => [v.y, () => TEKENVIJAND[v.soort]?.(pen, v)]);
+  for (const naam in G.torens) { const p = KAART.plekken[naam], f = TEKENTOREN[G.torens[naam].soort]; if (p && f) alles.push([p[1], () => f(pen, p[0], p[1])]); }
+  alles.sort((a, b) => a[0] - b[0]).forEach(a => a[1]());
+
+  // Levensbalkjes, pas na de eerste treffer (U8)
+  for (const v of G.vijanden) {
+    const deel = v.levens / VIJANDEN[v.soort].levens;
+    if (deel < 1) { blok(pen, v.x - 9, v.y - 43, 18, 4, KLEUR.inkt, 1.6); blok(pen, v.x - 9, v.y - 43, 18 * Math.max(deel, 0), 4, "#f7f0dc", 0); }
+  }
+  for (const a of G.pijlen) {
+    const h = a.hoek || 0, dx = Math.cos(h) * 11, dy = Math.sin(h) * 11;
+    lijn(pen, [[a.x - dx, a.y - dy], [a.x, a.y]], KLEUR.inkt, 2.2); lijn(pen, [[a.x - dx, a.y - dy], [a.x - dx * .6, a.y - dy * .6]], "#fff", 3);
+  }
+  // Stofwolkjes met een muntje (U8)
+  for (const w of wolkjes) {
+    const t = w.oud / 0.6; pen.globalAlpha = 1 - t;
+    for (const [a, b] of [[-7, 0], [6, 1], [0, -6]]) rond(pen, w.x + a * (1 + t), w.y - 8 + b * (1 + t), 6 * (1 - t * .5), "#f1e6cb", 1.2);
+    if (w.munt) rond(pen, w.x, w.y - 16 - t * 18, 4.5, KLEUR.goud);
+    pen.globalAlpha = 1;
+  }
+}
+
+/* ====================================================================
+   HOOFDSTUK 7   KNOPPEN, MENU EN TIKKEN
+   Bouwen: tik op een plek, tik op de toren (je ziet het bereik) en tik
+   nog een keer op dezelfde toren om te bouwen (P5).
+   ==================================================================== */
+
+let pauze = true, dubbel = false;
+let kringPlek = null, kringKeuze = null;   // open bouwplek, en de toren die een keer is aangetikt
+let bekeken = null;                        // gebouwde toren waarvan je het bereik bekijkt
+let herautTot = 0;
+
+function roep(tekst) { $("heraut").textContent = tekst; $("heraut").classList.add("aan"); herautTot = performance.now() + 3200; }
+
+function sluitKring() { kringPlek = kringKeuze = null; $("kring").textContent = ""; }
+
+// Zet de torens in een kring om de plek. De kring schuift op aan de rand van het scherm (U5).
+function openKring(plek) {
+  const keuze = plek === kringPlek ? kringKeuze : null;
+  sluitKring(); bekeken = null; kringPlek = plek; kringKeuze = keuze;
+  const soorten = Object.keys(TORENS), straal = 66, [px, py] = naarScherm(...KAART.plekken[plek]);
+  // Een plek dicht bij de bovenrand krijgt zijn kring eronder
+  const begin = soorten.length === 1 && py < straal + 46 ? Math.PI / 2 : -Math.PI / 2;
+  const punten = soorten.map((s, i) => { const h = begin + i * 2 * Math.PI / soorten.length; return [px + Math.cos(h) * straal, py + Math.sin(h) * straal]; });
+  const schuif = (k, max) => { const w = punten.map(p => p[k]), laag = Math.min(...w) - 42, hoogst = Math.max(...w) + 42; return laag < 0 ? -laag : hoogst > max ? max - hoogst : 0; };
+  const sx = schuif(0, breed), sy = schuif(1, hoog);
+  soorten.forEach((soort, i) => {
+    const el = document.createElement("div");
+    el.className = "keuze"; el.dataset.soort = soort; el.tabIndex = 0; el.setAttribute("role", "button");
+    el.style.left = punten[i][0] + sx + "px"; el.style.top = punten[i][1] + sy + "px";
+    const plaatje = document.createElement("canvas"); plaatje.width = plaatje.height = 132;
+    const c = plaatje.getContext("2d"); c.scale(2.2, 2.2); c.lineJoin = "round"; TEKENTOREN[soort](c, 30, 50);
+    el.append(plaatje, document.createElement("span"));
+    alsKnop(el, e => { e.stopPropagation(); tikOpKeuze(soort); });
+    $("kring").append(el);
+  });
+  werkKringBij();
+}
+
+function tikOpKeuze(soort) {
+  if (!kringPlek) return;
+  if (kringKeuze !== soort) { kringKeuze = soort; werkKringBij(); return; }   // eerste tik: bereik tonen
+  if (bouw(kringPlek, soort)) sluitKring();                                   // tweede tik: bouwen
+  else roep("Not enough gold, my liege.");
+}
+
+function werkKringBij() {
+  for (const el of $("kring").children) {
+    const s = TORENS[el.dataset.soort], gekozen = el.dataset.soort === kringKeuze, teduur = G.goud < s.prijs;
+    el.classList.toggle("gekozen", gekozen); el.classList.toggle("teduur", teduur);
+    const t = gekozen && !teduur ? "Build" : String(s.prijs);
+    if (el.lastChild.textContent !== t) { el.lastChild.textContent = t; el.setAttribute("aria-label", s.naam + ", " + s.prijs + " gold"); }
+  }
+}
+
+// Tikken op de kaart: de dichtstbijzijnde bouwplek, als die dichtbij genoeg is.
+doek.addEventListener("click", e => {
+  if (!G || G.klaar) return;
+  const r = doek.getBoundingClientRect(), [x, y] = naarKaart(e.clientX - r.left, e.clientY - r.top);
+  let raak = null, best = Math.max(24, 26 / schaal);       // minstens 44 punten groot tikvlak
+  for (const naam in KAART.plekken) {
+    const [px, py] = KAART.plekken[naam];
+    // Van een gebouwde toren telt ook de bovenkant mee
+    const d = Math.min(Math.hypot(x - px, y - py), G.torens[naam] ? Math.hypot(x - px, y - py + 26) : 999);
+    if (d < best) { best = d; raak = naam; }
+  }
+  if (!raak || raak === kringPlek || raak === bekeken) { sluitKring(); bekeken = null; }
+  else if (G.torens[raak]) { sluitKring(); bekeken = raak; }
+  else openKring(raak);
+});
+
+function zetPauze(aan) { if (pauze !== aan) { pauze = aan; if (aan) bewaar(); } }
+alsKnop($("pauze"), () => { if (G && !G.klaar) zetPauze(!pauze); });
+alsKnop($("snel"), () => { dubbel = !dubbel; });
+alsKnop($("hoorn"), () => { if (blaasHoorn()) { zetPauze(false); sluitKring(); } });
+alsKnop($("menu"), () => toonBegin());
+
+// --- Beginscherm en eindscherm ---
+function vulBlad(titel, regels, knoppen, klein) {
+  const b = $("blad"); b.textContent = "";
+  const zet = (soort, tekst, klas) => { const el = document.createElement(soort); el.textContent = tekst; if (klas) el.className = klas; b.append(el); return el; };
+  zet("h1", titel); regels.forEach(r => zet("p", r));
+  for (const [tekst, uitleg, doe, hoofd] of knoppen) {
+    const k = zet("div", tekst, "knop" + (hoofd ? " hoofd" : "")); k.tabIndex = 0; k.setAttribute("role", "button");
+    if (uitleg) { const s = document.createElement("small"); s.textContent = uitleg; k.append(s); }
+    alsKnop(k, () => doe(k));
+  }
+  klein.forEach(r => zet("p", r, "klein"));
+  $("scherm").hidden = false;
+}
+function naarHetVeld(opPauze) { $("scherm").hidden = true; pauze = !!opPauze; laatste = 0; }
+function beginOpnieuw() { nieuwPotje(); bekeken = null; sluitKring(); bewaar(); naarHetVeld(false); }
+
+function toonBegin() {
+  pauze = true; sluitKring(); bekeken = null;
+  if (G && (G.proefdrukte || G.klaar)) G = null;
+  if (!G && bewaard.potje) G = JSON.parse(JSON.stringify(bewaard.potje));
+  const loopt = G && !G.klaar, knoppen = [];
+  if (loopt) knoppen.push(["Continue", "Wave " + G.golf + " of " + GOLVEN.length + ", gate " + G.poort, () => naarHetVeld(G.bezig), true]);
+  knoppen.push(["New game", "", k => {
+    if (loopt && !k.dataset.zeker) { k.dataset.zeker = 1; k.textContent = "Sure? Tap again"; return; }
+    beginOpnieuw();
+  }, !loopt]);
+  knoppen.push(["Crowd test", "150 footmen at once, does not touch your game", proefdrukte]);
+  if (bewaarstand === "onleesbaar") knoppen.push(["Start with a clean slate", "Keeps a copy of the unreadable save", () => {
+    try { localStorage.setItem(BEWAARNAAM + "-kopie-" + Date.now(), localStorage.getItem(BEWAARNAAM)); bewaarstand = "goed"; } catch (e) { bewaarstand = "mislukt"; }
+    bewaar(); toonBegin();
+  }]);
+  vulBlad("Trouble at the Gate", ["Uninvited guests are on the road. Keep them out of the castle."], knoppen, [
+    "Victories: " + bewaard.gewonnen + ". Best gate: " + bewaard.bestePoort + ".",
+    "Opened here " + bewaard.geopend + (bewaard.geopend === 1 ? " time" : " times") + ". Trial version " + VERSIE + "."]);
+}
+
+function toonEinde() {
+  const druk = G.proefdrukte;
+  if (druk) vulBlad("The crowd has passed", [soepelheid()], [["Menu", "", () => toonBegin(), true]], ["Trial version " + VERSIE + "."]);
+  else vulBlad(G.gewonnen ? "The gate stands!" : "The gate has fallen", [G.gewonnen
+      ? (G.poort === START.poort ? "Not a scratch. The footmen would like to speak to a manager." : "It creaks a little, but " + G.poort + " of " + START.poort + " points remain.")
+      : "The footmen have let themselves in and are eating your cheese."],
+    [["Play again", "", beginOpnieuw, true], ["Menu", "", () => toonBegin()]],
+    ["Victories: " + bewaard.gewonnen + ". Best gate: " + bewaard.bestePoort + "."]);
+}
+
+// Drukteproef: 150 voetvolk tegelijk en overal torens, om te zien of de telefoon het vloeiend houdt.
+// Het bewaarde potje blijft zoals het was.
+function proefdrukte() {
+  bewaar(); nieuwPotje(7); G.proefdrukte = true; G.golf = 1; G.bezig = true;
+  for (const naam in KAART.plekken) G.torens[naam] = { soort: "archer", wacht: 0 };
+  for (let i = 0; i < 150; i++) { zetVijandOpWeg("footman"); const v = G.vijanden[i]; v.afstand = i * 5; v.levens = 42 + (i % 5) * 12; }
+  beeldjes = []; naarHetVeld(false);
+}
+
+// Werkt alle teksten bij. Schrijft alleen als er iets veranderd is.
+function zetTekst(id, t) { const el = $(id); if (el.textContent !== t) el.textContent = t; }
+function werkBalkBij(nu) {
+  const loopt = G && !G.klaar, over = loopt && !G.proefdrukte;
+  zetTekst("tGoud", String(G ? G.goud : START.goud)); zetTekst("tPoort", String(G ? G.poort : START.poort));
+  zetTekst("tGolf", (G ? G.golf : 0) + "/" + GOLVEN.length);
+  const volgende = over && !G.bezig && GOLVEN[G.golf];
+  zetTekst("tHoorn", volgende ? "Blow the horn" : "Hold the gate!");
+  zetTekst("tHoornKlein", volgende ? volgende.groepen.map(g => g.aantal + " " + VIJANDEN[g.soort][g.aantal === 1 ? "naam" : "meervoud"]).join(", ")
+    : loopt ? G.vijanden.length + G.wachtrij.length + " to go" : "");
+  $("hoorn").classList.toggle("uit", !volgende);
+  zetTekst("pauze", pauze ? "Play" : "Pause");
+  $("pauze").classList.toggle("aan", pauze); $("snel").classList.toggle("aan", dubbel);
+  const lint = !!(loopt && pauze && $("scherm").hidden);
+  if (lint === $("pauzelint").hidden) { $("pauzelint").hidden = !lint; if (lint) zetTekst("tSoepel", soepelheid()); }
+  if (lint || nu > herautTot) $("heraut").classList.remove("aan");
+  // Uitleg door te doen: alleen in het begin van een potje
+  let tip = "";
+  if (over && G.golf === 0) {
+    const n = Object.keys(G.torens).length;
+    tip = kringKeuze ? "The circle shows its range. Tap again to build." : kringPlek ? "Tap the tower." : n === 0 ? "Tap a hammer to build a tower."
+      : G.goud >= TORENS.archer.prijs ? "Build another, or blow the horn." : "Ready? Blow the horn.";
+  }
+  if ($("tip").hidden !== !tip) $("tip").hidden = !tip;
+  if (tip) zetTekst("tip", tip);
+  if (kringPlek) werkKringBij();
+}
+
+/* ====================================================================
+   HOOFDSTUK 8   DE KLOK
+   Het spel rekent in vaste stapjes van 1/60 seconde, los van hoe vaak het
+   scherm ververst. Daardoor loopt het op elke telefoon even snel.
+   ==================================================================== */
+
+const STAP = 1 / 60;
+let laatste = 0, tegoed = 0, sindsBewaren = 0;
+let beeldjes = [];                 // hoe lang de laatste beeldjes duurden, voor de soepelheidsmeting
+
+function soepelheid() {
+  if (beeldjes.length < 30) return "";
+  const s = [...beeldjes].sort((a, b) => a - b), gem = s.reduce((a, b) => a + b) / s.length;
+  return "Smoothness: " + Math.round(1 / gem) + " frames/s, slow moments " + Math.round(1 / s[Math.floor(s.length * 0.98)]);
+}
+
+function beeld(ms) {
+  const nu = ms / 1000, dt = laatste ? Math.min(nu - laatste, 0.1) : 0;
+  laatste = nu;
+  if (G && !pauze && !G.klaar && dt) {
+    beeldjes.push(dt); if (beeldjes.length > 900) beeldjes.shift();
+    tegoed += dt * (dubbel ? 2 : 1);
+    while (tegoed >= STAP) { tegoed -= STAP; stap(STAP); }
+    if ((sindsBewaren += dt) > 5) { sindsBewaren = 0; bewaar(); }       // ook tijdens een golf elke 5 seconden
+  }
+  if (!pauze || (G && G.klaar)) { for (const w of wolkjes) w.oud += dt; wolkjes = wolkjes.filter(w => w.oud < 0.6); }
+  schok = Math.max(0, schok - dt * 3);
+  teken(nu); werkBalkBij(ms);
+  requestAnimationFrame(beeld);
+}
+
+// Naar de achtergrond: pauze en bewaren
+const naarAchtergrond = () => { laatste = 0; if (G && !G.klaar && !pauze) pauze = true; bewaar(); };
+document.addEventListener("visibilitychange", () => { if (document.hidden) naarAchtergrond(); });
+window.addEventListener("pagehide", naarAchtergrond);
+
+// Zoomen en scrollen uit
+for (const soort of ["gesturestart", "dblclick"]) document.addEventListener(soort, e => e.preventDefault());
+document.addEventListener("touchmove", e => { if (!e.target.closest("#scherm")) e.preventDefault(); }, { passive: false });
+
+// Starten
+laden();
+bewaard.geopend++;
+new ResizeObserver(meet).observe($("veld"));
+meet(); bewaar(); toonWaarschuwing(); toonBegin();
+requestAnimationFrame(beeld);
+
+// Alleen voor de automatische tests
+window.proef = { stap, bouw, blaasHoorn, nieuwPotje, naarScherm, WEG, KAART, TORENS, VIJANDEN, GOLVEN, START,
+  get G() { return G; }, get pauze() { return pauze; }, get kring() { return kringPlek; }, zetPauze, naarHetVeld };
+</script>
+
+<!-- Het lettertype Grenze Gotisch (vrije licentie: SIL Open Font License), ingebouwd zodat het altijd werkt. Niet aankomen. -->
+<style>@font-face{font-family:"Grenze Gotisch";font-weight:500 800;font-display:swap;src:url(data:font/woff2;base64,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) format("woff2")}</style>
+</body>
+</html>
