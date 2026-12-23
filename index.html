@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Trouble at the Gate, versie 1.5, 22 december 2026 -->
+<!-- Trouble at the Gate, versie 1.5.1, 23 december 2026 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -234,7 +234,7 @@ body{position:fixed; inset:0; display:flex; flex-direction:column; color:var(--i
    een bereik van 90 is bijvoorbeeld een kwart van de breedte.
    ==================================================================== */
 
-const VERSIE = "1.5";
+const VERSIE = "1.5.1";
 
 // --- Het potje ---
 const START = {
@@ -388,7 +388,7 @@ const VUURZEE = { gebied: 46, schade: 18, brand: 12, brandtijd: 3, rust: 1 };
 const STRAAL = { sprong: 62, rest: 0.75 };
 // Een schaap loopt op dit deel van zijn gewone snelheid
 const SCHAAP = { traag: 0.25 };
-// Een vliegende raaf ontwijkt een steen: dit deel van de schade komt nog aan. Zo wint een rij blijdes niet vanzelf (1.2)
+// Een vliegende raaf of Eagle ontwijkt een steen: dit deel van de schade komt nog aan. Zo wint een rij blijdes niet vanzelf (1.2)
 const ONTWIJK = 0.2;
 // De klok van de Bell Tower (1.5, R4): grote vijanden staan maar dit deel van de tijd stil. rust = zo lang (seconden) kan dezelfde
 // vijand daarna niet opnieuw stilgezet worden, ook niet door een andere klok. haast = zoveel sneller schieten torens bij een War Bell
@@ -586,13 +586,13 @@ const VIJANDEN = {
   blackKnight:{ naam: "The Black Knight", uitleg: "The boss! First a shield, then a sword, and then he runs.", levens: 1900, snelheid: 22, poortschade: 90, goud: 80, slag: 24, harnas: 16, groot: true, alleen: true,
                 standen: [{ vanaf: 1, harnas: 16, snelheid: 22, slag: 24 }, { vanaf: 2 / 3, harnas: 6, snelheid: 28, slag: 75, roep: "He drops the shield and draws a very large sword!" }, { vanaf: 1 / 3, harnas: 0, snelheid: 46, slag: 30, roep: "He is running! In all that metal!" }] },
   // Nieuw op de bergpas (1.5, M3 tot M5)
-  siegeTower: { naam: "Siege Tower", uitleg: "Slow and very tough. Break it, and six men jump out.", levens: 420, snelheid: 18, poortschade: 30, goud: 35, slag: 30, harnas: 8, houdtijd: 1.2, groot: true, breekt: { soort: "footman", aantal: 6 } },
+  siegeTower: { naam: "Siege Tower", uitleg: "Slow and very tough. Break it, and six men jump out.", levens: 395, snelheid: 18, poortschade: 30, goud: 35, slag: 30, harnas: 8, houdtijd: 1.2, groot: true, breekt: { soort: "footman", aantal: 6 } },
   shieldBearer:{ naam: "Shield Bearer", uitleg: "Catches arrows for everyone right behind him. Use stones, oil or magic.", levens: 150, snelheid: 32, poortschade: 8, goud: 12, slag: 10, harnas: 8, dekt: 50 },
-  eagle:      { naam: "Eagle", uitleg: "A tough bird. Picks up one of your soldiers and drops him far away.", levens: 80, snelheid: 54, poortschade: 6, goud: 12, slag: 0, vliegt: true, grijpt: true },
-  oldGoat:    { naam: "The Old Goat", uitleg: "Very old, very stubborn. Hurt him, and he leaps ahead.", levens: 290, snelheid: 26, poortschade: 20, goud: 45, slag: 24, groot: true, alleen: true, houdtijd: 2.5, bokt: { bij: [2 / 3, 1 / 3], ver: 80, aanloop: 0.8 } },
-  rivalKnight:{ naam: "The Black Knight", uitleg: "Him again! Beat him now, and he will remember how you did it.", levens: 950, snelheid: 22, poortschade: 30, goud: 60, slag: 24, harnas: 16, groot: true, alleen: true, vertrekt: true,
+  eagle:      { naam: "Eagle", uitleg: "A tough bird that dodges stones. Picks up one of your soldiers.", levens: 80, snelheid: 54, poortschade: 6, goud: 12, slag: 0, vliegt: true, ontwijkt: true, grijpt: true },
+  oldGoat:    { naam: "The Old Goat", uitleg: "Very old, very stubborn. Hurt him, and he leaps ahead.", levens: 273, snelheid: 26, poortschade: 20, goud: 45, slag: 24, groot: true, alleen: true, houdtijd: 2.5, bokt: { bij: [2 / 3, 1 / 3], ver: 80, aanloop: 0.8 } },
+  rivalKnight:{ naam: "The Black Knight", uitleg: "Him again! Beat him now, and he will remember how you did it.", levens: 894, snelheid: 22, poortschade: 30, goud: 60, slag: 24, harnas: 16, groot: true, alleen: true, vertrekt: true,
                 standen: [{ vanaf: 1, harnas: 16, snelheid: 22, slag: 24 }, { vanaf: 2 / 3, harnas: 6, snelheid: 28, slag: 75, roep: "The shield is gone. The sword is not." }, { vanaf: 1 / 3, harnas: 0, snelheid: 46, slag: 30, roep: "There he goes again! Running!" }] },
-  grudgeKnight:{ naam: "The Black Knight", uitleg: "He is back, dented and furious. Your best tower no longer surprises him.", levens: 2300, snelheid: 25, poortschade: 90, goud: 80, slag: 26, harnas: 16, groot: true, alleen: true, wrok: 0.75,
+  grudgeKnight:{ naam: "The Black Knight", uitleg: "He is back, dented and furious. Your best tower no longer surprises him.", levens: 2165, snelheid: 25, poortschade: 90, goud: 80, slag: 26, harnas: 16, groot: true, alleen: true, wrok: 0.75,
                 standen: [{ vanaf: 1, harnas: 16, snelheid: 25, slag: 26 }, { vanaf: 2 / 3, harnas: 6, snelheid: 31, slag: 80, roep: "He throws the shield at a tree. The tree had done nothing." }, { vanaf: 1 / 3, harnas: 0, snelheid: 50, slag: 34, roep: "He runs, and he is shouting your name!" }] },
 };
 
@@ -683,33 +683,33 @@ const GOLVEN_HAVEN = [
 // kant = "left" of "right": aan die kant beginnen ze. De wegen kruisen elkaar, dus onderaan komen ze van de andere kant.
 const GOLVEN_BERG = [
   { heraut: "They come down from the snow. Cold men are in a hurry.",
-    groepen: [{ soort: "footman", aantal: 10, tussen: 1.3, kant: "left" }] },
+    groepen: [{ soort: "footman", aantal: 9, tussen: 1.44, kant: "left" }] },
   { heraut: "Rats, on the other path! They have thicker coats up here.",
-    groepen: [{ soort: "runner", aantal: 4, tussen: 1.8, kant: "right" }, { soort: "rat", aantal: 16, tussen: 0.4, na: 4, kant: "right" }] },
+    groepen: [{ soort: "runner", aantal: 3, tussen: 2.4, kant: "right" }, { soort: "rat", aantal: 14, tussen: 0.46, na: 4, kant: "right" }] },
   { heraut: "Something large is circling. It is not a pigeon, my liege.",
-    groepen: [{ soort: "eagle", aantal: 2, tussen: 5, kant: "left" }, { soort: "footman", aantal: 8, tussen: 1.4, na: 2, kant: "left" }] },
+    groepen: [{ soort: "eagle", aantal: 2, tussen: 5, kant: "left" }, { soort: "footman", aantal: 7, tussen: 1.6, na: 2, kant: "left" }] },
   { heraut: "A man with a very big shield. And friends who like it there.",
-    groepen: [{ soort: "shieldBearer", aantal: 2, tussen: 7, kant: "right" }, { soort: "footman", aantal: 8, tussen: 1.1, na: 1, kant: "right" }, { soort: "crossbow", aantal: 1, tussen: 1, na: 8, kant: "right" }] },
+    groepen: [{ soort: "shieldBearer", aantal: 2, tussen: 7, kant: "right" }, { soort: "footman", aantal: 7, tussen: 1.26, na: 1, kant: "right" }, { soort: "crossbow", aantal: 1, tussen: 1, na: 8, kant: "right" }] },
   { heraut: "The Old Goat! He was here before the mountain.", baas: true,
-    groepen: [{ soort: "footman", aantal: 8, tussen: 1.4, kant: "right" }, { soort: "oldGoat", aantal: 1, tussen: 1, na: 4, kant: "left" }] },
+    groepen: [{ soort: "footman", aantal: 7, tussen: 1.6, kant: "right" }, { soort: "oldGoat", aantal: 1, tussen: 1, na: 4, kant: "left" }] },
   { heraut: "Rats and ravens. The mountain is emptying its pockets.",
-    groepen: [{ soort: "rat", aantal: 60, tussen: 0.22, kant: "beide" }, { soort: "raven", aantal: 8, tussen: 1.1, na: 2, kant: "beide" }] },
+    groepen: [{ soort: "rat", aantal: 51, tussen: 0.26, kant: "beide" }, { soort: "raven", aantal: 7, tussen: 1.26, na: 2, kant: "beide" }] },
   { heraut: "They are pushing a house down the hill. With men inside.",
-    groepen: [{ soort: "siegeTower", aantal: 1, tussen: 1, kant: "right" }, { soort: "footman", aantal: 6, tussen: 1.4, na: 3, kant: "right" }, { soort: "horseman", aantal: 3, tussen: 3.5, na: 4, kant: "left" }] },
+    groepen: [{ soort: "siegeTower", aantal: 1, tussen: 1, kant: "right" }, { soort: "footman", aantal: 5, tussen: 1.68, na: 3, kant: "right" }, { soort: "horseman", aantal: 3, tussen: 3.5, na: 4, kant: "left" }] },
   { heraut: "Tin on the left, thieves on the right. Mind the purse!",
-    groepen: [{ soort: "knight", aantal: 9, tussen: 2, kant: "left" }, { soort: "monk", aantal: 1, tussen: 1, na: 5, kant: "left" }, { soort: "thief", aantal: 14, tussen: 0.9, na: 3, kant: "right" }] },
+    groepen: [{ soort: "knight", aantal: 8, tussen: 2.25, kant: "left" }, { soort: "monk", aantal: 1, tussen: 1, na: 5, kant: "left" }, { soort: "thief", aantal: 12, tussen: 1.05, na: 3, kant: "right" }] },
   { heraut: "The Black Knight! He says he was just passing by.", baas: true,
-    groepen: [{ soort: "footman", aantal: 18, tussen: 0.8, kant: "beide" }, { soort: "rivalKnight", aantal: 1, tussen: 1, na: 7, kant: "left" }, { soort: "runner", aantal: 8, tussen: 0.9, na: 12, kant: "right" }] },
+    groepen: [{ soort: "footman", aantal: 15, tussen: 0.96, kant: "beide" }, { soort: "rivalKnight", aantal: 1, tussen: 1, na: 7, kant: "left" }, { soort: "runner", aantal: 7, tussen: 1.03, na: 12, kant: "right" }] },
   { heraut: "Mostly birds and boys today. Do breathe out.",
-    groepen: [{ soort: "eagle", aantal: 9, tussen: 1.6, kant: "beide" }, { soort: "runner", aantal: 38, tussen: 0.4, na: 2, kant: "beide" }, { soort: "banner", aantal: 2, tussen: 5, na: 4, kant: "beide" }, { soort: "shieldBearer", aantal: 4, tussen: 4, na: 3, kant: "beide" }] },
+    groepen: [{ soort: "eagle", aantal: 5, tussen: 1.8, kant: "beide" }, { soort: "runner", aantal: 32, tussen: 0.48, na: 2, kant: "beide" }, { soort: "banner", aantal: 2, tussen: 5, na: 4, kant: "beide" }, { soort: "shieldBearer", aantal: 3, tussen: 5.33, na: 3, kant: "beide" }] },
   { heraut: "Shields before, a tree behind. Someone has been thinking.",
-    groepen: [{ soort: "shieldBearer", aantal: 6, tussen: 3, kant: "left" }, { soort: "crossbow", aantal: 12, tussen: 1.3, na: 1.5, kant: "left" }, { soort: "ram", aantal: 4, tussen: 7, na: 2, kant: "right" }, { soort: "footman", aantal: 20, tussen: 0.7, na: 4, kant: "right" }] },
+    groepen: [{ soort: "shieldBearer", aantal: 5, tussen: 3.6, kant: "left" }, { soort: "crossbow", aantal: 10, tussen: 1.56, na: 1.5, kant: "left" }, { soort: "ram", aantal: 3, tussen: 9.33, na: 2, kant: "right" }, { soort: "footman", aantal: 17, tussen: 0.82, na: 4, kant: "right" }] },
   { heraut: "Two houses! It is becoming a village.",
-    groepen: [{ soort: "siegeTower", aantal: 3, tussen: 6, kant: "beide" }, { soort: "horseman", aantal: 14, tussen: 1.3, na: 5, kant: "beide" }, { soort: "eagle", aantal: 10, tussen: 1.4, na: 9, kant: "beide" }, { soort: "shieldBearer", aantal: 6, tussen: 3, na: 3, kant: "beide" }] },
+    groepen: [{ soort: "siegeTower", aantal: 3, tussen: 6, kant: "beide" }, { soort: "horseman", aantal: 12, tussen: 1.52, na: 5, kant: "beide" }, { soort: "eagle", aantal: 9, tussen: 1.56, na: 9, kant: "beide" }, { soort: "shieldBearer", aantal: 5, tussen: 3.6, na: 3, kant: "beide" }] },
   { heraut: "All of them, from both sides, and somebody brought a drum.",
-    groepen: [{ soort: "rat", aantal: 130, tussen: 0.15, kant: "beide" }, { soort: "footman", aantal: 60, tussen: 0.34, na: 2, kant: "beide" }, { soort: "runner", aantal: 34, tussen: 0.42, na: 8, kant: "beide" }, { soort: "raven", aantal: 30, tussen: 0.45, na: 10, kant: "beide" }, { soort: "shieldBearer", aantal: 12, tussen: 2, na: 1, kant: "beide" }] },
+    groepen: [{ soort: "rat", aantal: 144, tussen: 0.14, kant: "beide" }, { soort: "footman", aantal: 66, tussen: 0.31, na: 2, kant: "beide" }, { soort: "runner", aantal: 38, tussen: 0.38, na: 8, kant: "beide" }, { soort: "raven", aantal: 34, tussen: 0.4, na: 10, kant: "beide" }, { soort: "shieldBearer", aantal: 13, tussen: 1.85, na: 1, kant: "beide" }] },
   { heraut: "He is back. He has not slept. He has made a list.", baas: true,
-    groepen: [{ soort: "footman", aantal: 40, tussen: 0.5, kant: "beide" }, { soort: "shieldBearer", aantal: 10, tussen: 2.4, na: 2, kant: "beide" }, { soort: "grudgeKnight", aantal: 1, tussen: 1, na: 9, kant: "right" }, { soort: "knight", aantal: 18, tussen: 1.3, na: 12, kant: "beide" }, { soort: "eagle", aantal: 9, tussen: 1.5, na: 15, kant: "beide" }, { soort: "siegeTower", aantal: 1, tussen: 1, na: 18, kant: "left" }, { soort: "horseman", aantal: 9, tussen: 1.4, na: 22, kant: "right" }, { soort: "banner", aantal: 2, tussen: 6, na: 14, kant: "beide" }, { soort: "monk", aantal: 2, tussen: 7, na: 16, kant: "beide" }] },
+    groepen: [{ soort: "footman", aantal: 34, tussen: 0.59, kant: "beide" }, { soort: "shieldBearer", aantal: 9, tussen: 2.67, na: 2, kant: "beide" }, { soort: "grudgeKnight", aantal: 1, tussen: 1, na: 9, kant: "right" }, { soort: "knight", aantal: 15, tussen: 1.56, na: 12, kant: "beide" }, { soort: "eagle", aantal: 8, tussen: 1.69, na: 15, kant: "beide" }, { soort: "siegeTower", aantal: 1, tussen: 1, na: 18, kant: "left" }, { soort: "horseman", aantal: 8, tussen: 1.57, na: 22, kant: "right" }, { soort: "banner", aantal: 2, tussen: 6, na: 14, kant: "beide" }, { soort: "monk", aantal: 2, tussen: 7, na: 16, kant: "beide" }] },
 ];
 
 // --- De kaarten (1.2, W3) ---
@@ -723,6 +723,7 @@ const GOLVEN_BERG = [
 //   wint      torens die je krijgt als je wint      levens   hoe taai vijanden hier zijn, per moeilijkheid (weglaten = gewoon)
 //   bomen     plekken waar eerst een boom weg moet  hakprijs wat dat kost (W2)
 //   loodsen   plekken met een vervallen loods. Opknappen kost ook hakprijs; een toren begint daar op stap 2 (1.4, H2)
+//   goud      zoveel keer het gewone goud per vijand, afgerond op hele munten. Niet voor ratten en grote vijanden (30 goud of meer) (1.5.1, D6)
 //   rotsen    plekken die dwergen eerst uit de rots moeten hakken, ook voor hakprijs (1.5, M2)
 //   kracht    de eigen kracht die je krijgt als je wint (1.5, R9)
 //   muziek    het stuk tijdens een golf             muziekBaas  het stuk in een golf met baas: true
@@ -768,7 +769,7 @@ const KAARTEN = {
   },
   mountainPass: {                                  // 1.5 (M1, R8)
     id: "mountainPass", naam: "The Mountain Pass", breedte: 360, hoogte: 600, plaats: [226, 44], golven: GOLVEN_BERG, na: "harbour", wint: [], kracht: "payday", muziek: "herder", muziekBaas: "herderjacht",
-    levens: { squire: 0.52, knight: 0.64, king: 0.81 },
+    levens: { squire: 0.56, knight: 0.68, king: 0.87 }, goud: 1.13,      // 1.5.1 (D6)
     wegen: {
       left:  [[180,-100],[180,-20],[180,28],[104,58],[70,122],[92,196],[180,262],[268,322],[284,388],[240,436],[180,466],[180,504],[180,548]],
       right: [[180,-100],[180,-20],[180,28],[256,58],[290,122],[268,196],[180,262],[92,322],[76,388],[120,436],[180,466],[180,504],[180,548]],
@@ -1263,7 +1264,7 @@ function overdoen() {
 function stap(dt) {
   if (!G || G.klaar) return;
   G.tijd += dt;
-  for (const k in G.lading) G.lading[k] = Math.max(0, G.lading[k] - dt);
+  if (G.bezig) for (const k in G.lading) G.lading[k] = Math.max(0, G.lading[k] - dt);      // krachten laden alleen op tijdens een golf, dus wachten helpt niet (1.5.1, D5)
   if (G.betaaldag > 0) G.betaaldag = Math.max(0, G.betaaldag - dt);
   if (!(G.lading.storm > 0) && !G.opslag && topstap("storm", "volley")) { G.opslag = 1; G.lading.storm = kracht("storm").oplaadtijd; }      // de eerste is klaar, nu de tweede
   for (const w of G.wachtrij) w.over -= dt;
@@ -1409,10 +1410,12 @@ function raak(v, schade, door, deel = 1) {
   v.levens -= klap; v.rust = 1.5;
   if (v.levens <= 0) versla(v);
 }
+// Hoeveel goud geeft deze vijand op deze kaart? (1.5.1, D6)
+const buit = soort => { const g = VIJANDEN[soort].goud; return KAART.goud && soort !== "rat" && g < 30 ? Math.round(g * KAART.goud) : g; };
 function versla(v) {
   if (v.weg) return;
   const s = VIJANDEN[v.soort], dag = G.betaaldag > 0;
-  v.weg = true; G.goud += s.goud * (dag ? KRACHTEN.payday.keer : 1); G.verslagen++;      // Pay Day: dubbel goud (1.5, D1)
+  v.weg = true; G.goud += buit(v.soort) * (dag ? KRACHTEN.payday.keer : 1); G.verslagen++;      // Pay Day: dubbel goud (1.5, D1)
   const straat = topstap("market", "street");      // Street Sales (1.3)
   if (straat && G.verslagen % straat.elke === 0) for (const naam in G.torens) if (G.torens[naam].soort === "market") { const [x, y] = KAART.plekken[naam]; G.goud += straat.goud; zweefTekst(x, y - 46, "+" + straat.goud); }
   if (dag) geluid("betaal");
@@ -3028,7 +3031,7 @@ for (const k in KRACHTEN) {
   const doe = () => {
     if (!G || G.klaar) return;
     if (k === "payday" && G.betaaldag > 0) return;
-    if (!krachtKlaar(k)) return roep(KRACHTEN[k].nogniet + " " + Math.ceil(G.lading[k]) + " more seconds.");
+    if (!krachtKlaar(k)) return roep(KRACHTEN[k].nogniet + " " + Math.ceil(G.lading[k]) + " more seconds" + (G.bezig ? "." : ", and that only counts during a wave."));
     if (k === "payday") { if (pauze) return roep("Not while the game is paused."); if (!gebruikKracht(k)) roep("Pay Day only works during a wave."); return; }      // hoeft niet te mikken (1.5)
     const was = mikken?.kracht === k; sluitAlles(); if (!was) mikken = { kracht: k };
   };
