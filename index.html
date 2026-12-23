@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Trouble at the Gate, versie 1.5.1, 23 december 2026 -->
+<!-- Trouble at the Gate, versie 1.5.2, 23 december 2026 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -33,6 +33,7 @@
     HOOFDSTUK 13   Beginscherm met landkaart, eindscherm en knoppenbalk
     HOOFDSTUK 14   De klok
     HOOFDSTUK 15   The Dwarf Forge: het scherm waar je kronen uitgeeft
+    HOOFDSTUK 16   The Dwarf Forge: de tekening van elke versterking
     Het lettertype                           helemaal onderaan (niet aankomen)
 -->
 
@@ -153,6 +154,7 @@ body{position:fixed; inset:0; display:flex; flex-direction:column; color:var(--i
 #blad .knop{width:100%; margin-top:9px}
 #blad .rij{display:flex; gap:8px} #blad .rij .knop{flex:1; padding:6px 4px}
 #blad .klein{margin:12px 0 0; font-size:14px}
+#blad .klein span.record{display:block}                                        /* altijd een eigen regel, dus het kader blijft even hoog (1.5.2) */
 #blad .klein span{display:inline-block; margin:0 2px}                      /* breekt alleen af tussen twee zinnen (1.5) */
 #blad .schakel .knop{font-size:20px; white-space:nowrap; padding:6px 2px}   /* "Sound off" past zo op een regel (1.5) */
 #blad textarea{width:100%; height:92px; padding:8px; border:2px solid var(--inkt); border-radius:6px; background:#fff; color:var(--inkt);
@@ -174,11 +176,17 @@ body{position:fixed; inset:0; display:flex; flex-direction:column; color:var(--i
 .smidrij .kop{display:flex; align-items:center; gap:7px; margin-bottom:6px; font:700 22px/1 var(--sier)}
 .smidrij .kop canvas,.smidrij .kop svg{width:30px; height:30px; flex:none}
 .smidrij .kop small{margin-left:auto; font:500 13px/1.2 var(--gewoon)}
-.stappen{display:grid; grid-template-columns:46px 46px minmax(0,1fr) minmax(0,1fr); gap:5px}
-#blad .smidstap{width:auto; min-width:0; min-height:52px; margin:0; padding:3px 2px; font-size:16px; line-height:1; border-radius:7px}
-.smidstap div{display:flex; align-items:center; justify-content:center; gap:3px; margin-top:3px; font:700 15px/1 var(--sier)} .smidstap svg{width:15px; height:12px}
-.smidstap.heb{background:var(--blauw); color:#fff} .smidstap.nogniet{opacity:.55} .smidstap.kijk{outline:4px solid var(--goud); outline-offset:-1px; opacity:1}
-#blad .smidtekst{margin:7px 0 0; font-size:15px; line-height:1.35} .smidrij.opslot .stappen{opacity:.45}
+.stappen{display:flex; align-items:flex-start; gap:5px}
+/* Elke knop is een tekening met de prijs eronder (1.5.2, D9 en D10). Grijs = eerst de stap ervoor. Blauw met een vinkje = van jou */
+#blad .smidstap{flex:1 1 0; width:auto; min-width:0; margin:0; padding:3px 2px 4px; justify-content:flex-start; background:none; border:0; box-shadow:none; border-radius:7px; font:700 13px/1.05 var(--gewoon); text-align:center}
+.smidstap canvas{display:block; width:100%; height:auto; aspect-ratio:1; margin-bottom:4px}
+.smidstap .prijs{display:flex; align-items:center; justify-content:center; gap:3px; min-width:38px; margin-top:3px; padding:2px 7px; border-radius:9px; font:700 17px/1 var(--sier)} .smidstap svg{width:17px; height:14px}
+.smidstap.heb .prijs{background:var(--blauw); color:#fff} .smidstap.duur .prijs{opacity:.5} .smidstap.nogniet canvas{filter:grayscale(.85); opacity:.6} .smidstap.nogniet .prijs{opacity:.6}
+.smidstap.kijk{outline:3px solid var(--blauw)}
+/* De uitleg na een tik: de tekening groot, met de tekst ernaast */
+.smiduit{display:flex; align-items:center; gap:12px; margin-top:9px} .smiduit canvas{flex:none; width:112px; height:112px}
+#blad .smidtekst{flex:1 1 0; min-width:0; margin:0; font-size:15px; line-height:1.3} .smidtekst b{display:block; margin-bottom:3px; font:700 21px/1.05 var(--sier)} .smidrij.opslot .stappen{opacity:.55}
+@media (max-width:350px){ #blad .smidstap{font-size:11px} .smiduit canvas{width:84px; height:84px} }
 /* Hoeveel keer een kracht klaarstaat (Second Volley, 1.3) */
 .aantal{position:absolute; right:3px; bottom:2px; min-width:19px; padding:1px 4px; border-radius:9px; background:var(--blauw); color:#fff; font:700 16px/1 var(--sier)} .aantal:empty{display:none}
 #smidse svg{width:26px; height:20px; margin-right:6px; vertical-align:-3px}
@@ -234,7 +242,7 @@ body{position:fixed; inset:0; display:flex; flex-direction:column; color:var(--i
    een bereik van 90 is bijvoorbeeld een kwart van de breedte.
    ==================================================================== */
 
-const VERSIE = "1.5.1";
+const VERSIE = "1.5.2";
 
 // --- Het potje ---
 const START = {
@@ -3107,6 +3115,7 @@ function tekenLandkaart() {
 }
 
 function toonBegin() {
+  const stond = $("landkaart") ? $("scherm").scrollTop : 0;      // stond het beginscherm er al, dan blijft het op dezelfde plek staan (1.5.2)
   pauze = true; sluitAlles();
   if (G && G.klaar && !(kanOverdoen() && !G.gewonnen)) G = null;
   if (!G && bewaard.potje) G = JSON.parse(JSON.stringify(bewaard.potje));
@@ -3137,7 +3146,10 @@ function toonBegin() {
   onder.append(maakKnop("Backup", "", toonReserve)); b.append(onder);
   const record = bewaard.records[kaart.id + "/" + bewaard.stand];
   const klein = maak("p", "", "klein"); b.append(klein);
-  for (const zin of [record ? "Best score as " + STANDEN[bewaard.stand].naam + ": " + record + "." : "", "Victories: " + bewaard.gewonnen + ".", "Version " + VERSIE + ".", soepelheid()]) if (zin) klein.append(maak("span", zin), " ");
+  // De regel met je record staat er altijd, ook zonder score. Anders wordt het kader hoger of lager als je van moeilijkheid wisselt (1.5.2)
+  klein.append(maak("span", record ? "Best score as " + STANDEN[bewaard.stand].naam + ": " + record + "." : "No score as " + STANDEN[bewaard.stand].naam + " yet.", "record"));
+  for (const zin of ["Victories: " + bewaard.gewonnen + ".", "Version " + VERSIE + ".", soepelheid()]) if (zin) klein.append(maak("span", zin), " ");
+  $("scherm").scrollTop = stond;
 }
 
 function toonEinde() {
@@ -3331,23 +3343,26 @@ function werkSmidseBij() {
     if (TORENS[rij]) kop.append(plaatje((c, x, y) => TEKENTOREN[rij](c, x, y), 30, rij === "wizard" || rij === "bellTower" ? .46 : .55, 15, 25));
     else kop.append($(rij).querySelector("svg").cloneNode(true));
     kop.append(s.naam); if (dicht) kop.append(maak("small", TORENS[rij].slot + " to unlock")); el.append(kop, vakken);
-    let tekst = "";
+    let tekst = "", kop2 = "", beeldje = "";       // de uitleg van de aangetikte stap, met zijn naam en zijn tekening
     const vak = (stap, top, d) => {
       const naam = rij + "/" + stap + "/" + top, heb = stap < 3 ? r.n >= stap : r.top === top, wissel = stap === 3 && r.n === 3 && !heb, prijs = SMIDPRIJS[stap - 1];
       const kan = !dicht && (heb || wissel || (stap === r.n + 1 && over >= prijs)), kijk = smidsKijk === naam;
-      const k = maakKnop(top ? d.naam : "", "", () => tikSmidse(naam, rij, stap, top, heb), "smidstap" + (heb ? " heb" : kan ? "" : " nogniet") + (kijk ? " kijk" : ""));
-      const onder = maak("div"); if (heb) onder.textContent = "✓"; else if (wissel) onder.textContent = "swap"; else { onder.innerHTML = kroontje; onder.prepend(String(prijs)); }
+      const k = maakKnop("", "", () => tikSmidse(naam, rij, stap, top, heb), "smidstap" + (heb ? " heb" : kan ? "" : stap === r.n + 1 && !dicht ? " duur" : " nogniet") + (kijk ? " kijk" : ""));
+      k.append(smidsTekening(rij, top || stap)); if (top) k.append(maak("span", d.naam));
+      const onder = maak("div", "", "prijs"); if (heb) onder.textContent = "✓"; else if (wissel) onder.textContent = "swap"; else { onder.innerHTML = kroontje; onder.prepend(String(prijs)); }
       k.append(onder); k.dataset.stap = stap; k.dataset.top = top; k.setAttribute("aria-label", s.naam + (top ? ", " + d.naam : ", step " + stap) + (heb ? ", yours" : wissel ? ", swap for free" : ", " + prijs + " crowns"));
-      if (kijk) tekst = (top ? d.naam + ". " : "") + d.uitleg + " " + (dicht ? TORENS[rij].slot + " to unlock this tower." : heb ? "Tap again to take back " + SMIDPRIJS.slice(stap - 1, r.n).reduce((a, q) => a + q, 0) + (stap === 1 && r.n === 1 ? " crown." : " crowns.")
+      if (kijk) kop2 = top ? d.naam : s.naam + " " + stap, beeldje = top || stap, tekst = d.uitleg + " " + (dicht ? TORENS[rij].slot + " to unlock this tower." : heb ? "Tap again to take back " + SMIDPRIJS.slice(stap - 1, r.n).reduce((a, q) => a + q, 0) + (stap === 1 && r.n === 1 ? " crown." : " crowns.")
         : wissel ? "Tap again to swap for free." : stap > r.n + 1 ? "First get the step before it." : over < prijs ? "You need " + prijs + (prijs === 1 ? " crown." : " crowns.") : "Tap again to buy.");
       vakken.append(k);
     };
     s.stappen.forEach((d, i) => vak(i + 1, "", d)); for (const top in s.top) vak(3, top, s.top[top]);
-    if (tekst) el.append(maak("p", tekst, "smidtekst"));
+    if (tekst) {
+      const uit = maak("div", "", "smiduit"), p = maak("p", "", "smidtekst"); p.append(maak("b", kop2), tekst); uit.append(smidsTekening(rij, beeldje, true), p); el.append(uit);
+    }
     return el;
   });
   const stond = lijst.scrollTop; lijst.replaceChildren(...rijen); lijst.scrollTop = stond;
-  const open = lijst.querySelector(".smidtekst"); if (open) open.scrollIntoView({ block: "nearest" });      // uitleg onderaan niet half buiten beeld
+  const open = lijst.querySelector(".smiduit"); if (open) open.scrollIntoView({ block: "nearest" });      // uitleg onderaan niet half buiten beeld
 }
 
 function tikSmidse(naam, rij, stap, top, heb) {
@@ -3367,6 +3382,135 @@ for (const s of ["pointerdown", "click", "touchend"]) document.addEventListener(
 // Zoomen en scrollen uit
 for (const soort of ["gesturestart", "dblclick"]) document.addEventListener(soort, e => e.preventDefault());
 document.addEventListener("touchmove", e => { if (!e.target.closest("#scherm")) e.preventDefault(); }, { passive: false });
+
+/* ====================================================================
+   HOOFDSTUK 16   THE DWARF FORGE: DE TEKENINGEN   (1.5.2, D9)
+   Elke versterking heeft een eigen tekening, gemaakt met de torens en
+   poppetjes van het spel zelf (hoofdstuk 8 tot 10).
+   Aanpassen: zoek hieronder in KUNST de toren op, en dan de stap (1, 2 of de
+   naam van de topstap). Het vlak is 100 breed en 100 hoog; 0,0 is linksboven.
+     veld    de twee kleuren van de achtergrond, van boven naar beneden
+     grond   1 = met een strook gras onderin, 0 = zonder
+   Zelfde teken, zelfde betekenis: prijskaartje = goedkoper bouwen,
+   zandloper = sneller klaar, hart = meer health, gouden pijlen = groter.
+   ==================================================================== */
+
+const smidsTekening = (() => {
+// --- Losse onderdelen die in meer tekeningen terugkomen. T = toren, V = vijand, S = soldaat of boer, op = verplaatst, vergroot en gedraaid ---
+const I = KLEUR.inkt, WIT = "#fff6dc";
+const op = (c, x, y, m, f, r = 0) => { c.save(); c.translate(x, y); if (r) c.rotate(r); c.scale(m, m); f(c); c.restore(); };
+const T = (c, soort, x, y, m, stap = 0, top = null, knal = 0) => op(c, x, y, m, c => TEKENTOREN[soort](c, 0, 0, stap, top, knal));
+const V = (c, soort, x, y, m, r = 0) => op(c, x, y, m, c => TEKENVIJAND[soort](c, 0, 0, 2), r);
+const S = (c, x, y, m, soort = "guard", extra = {}, r = 0) => op(c, x, y, m, c => tekenSoldaat(c, { x: 0, y: 0, id: 0, soort, ...extra }), r);
+const boog = (c, x, y, rx, ry, a, b, kleur, dik, rand = 2.4) => { for (const [k, d] of rand ? [[I, dik + rand], [kleur, dik]] : [[kleur, dik]]) { c.beginPath(); c.ellipse(x, y, rx, ry, 0, a, b); c.strokeStyle = k; c.lineWidth = d; c.stroke(); } };
+const munt = (c, x, y, r = 8) => { rond(c, x, y, r, KLEUR.goud, 1.8); rond(c, x, y, r * .62, "#f3cd62", 1); vorm(c, [[x - r * .36, y + r * .28], [x - r * .4, y - r * .3], [x - r * .14, y - r * .02], [x, y - r * .4], [x + r * .14, y - r * .02], [x + r * .4, y - r * .3], [x + r * .36, y + r * .28]], KLEUR.hout, 0); };
+const hart = (c, x, y, m = 1) => op(c, x, y, m, c => { c.beginPath(); c.moveTo(0, 13); c.bezierCurveTo(-22, -2, -13, -17, 0, -7); c.bezierCurveTo(13, -17, 22, -2, 0, 13); c.fillStyle = KLEUR.rood; c.fill(); c.lineWidth = 2; c.strokeStyle = I; c.stroke(); lijn(c, [[-8, -5], [-9, -1]], "#ff9d8a", 2.8); });
+// Een pijl met de punt op x,y. r = 0 wijst naar beneden
+const pijl = (c, x, y, l = 40, r = 0, m = 1, punt = "#e8edf2") => op(c, x, y, m, c => { stok(c, [[0, -8], [0, -l]], KLEUR.houtLicht, 2.6); for (const k of [-1, 1]) vorm(c, [[0, -l + 9], [k * 6, -l + 2], [k * 6, -l - 7], [0, -l]], WIT, 1.3); vorm(c, [[0, 0], [-6, -13], [0, -9.5], [6, -13]], punt, 1.6); }, r);
+const knal = (c, x, y, r, kleur = "#ffd766") => { vorm(c, Array.from({ length: 18 }, (_, i) => { const a = i * Math.PI / 9, d = i % 2 ? r * .56 : r; return [x + Math.cos(a) * d, y + Math.sin(a) * d]; }), kleur, 1.8); };
+const streep = (c, l, kleur = WIT, d = 2.6) => { for (const [a, b, e, f] of l) lijn(c, [[a, b], [e, f]], kleur, d); };
+const naald = (c, x, y, r, h, kleur = KLEUR.goud) => { const p = [[-4, 6], [-4, -3], [-9, -3], [0, -14], [9, -3], [4, -3], [4, 6]]; op(c, x, y, r, c => vorm(c, p, kleur, 1.8), h); };      // dikke gouden pijl: "meer"
+const zandloper = (c, x, y, m = 1) => op(c, x, y, m, c => { vorm(c, [[-9, -13], [9, -13], [1.6, 0], [9, 13], [-9, 13], [-1.6, 0]], "#dfeef2", 1.8); vorm(c, [[-5, -7], [5, -7], [0, 0]], KLEUR.goud, 0); vorm(c, [[-7, 12], [0, 5], [7, 12]], KLEUR.goud, 0); for (const k of [-15, 13]) blok(c, -11, k, 22, 4, KLEUR.houtLicht, 1.5); });
+// Het prijskaartje: overal hetzelfde teken voor "goedkoper bouwen"
+const kaartje = (c, x, y, tekst) => op(c, x, y, 1, c => { lijn(c, [[-14, -8], [-24, -22]], I, 1.8); vorm(c, [[-20, 0], [-12, -12], [23, -12], [23, 12], [-12, 12]], WIT, 2); rond(c, -12.500, 0, 2.6, "#7a5b38", 1.2); c.font = '800 19px "Grenze Gotisch",Georgia,serif'; c.textAlign = "center"; c.fillStyle = KLEUR.rood; c.fillText(tekst, 6.500, 6.500, 27); }, -.12);
+const bouw = (c, soort, tekst, m = 1.45, y = 80) => { T(c, soort, 38, y, m); op(c, 80, 88, 1.15, c => tekenBouwdwerg(c, 0, 0, -1, .06)); kaartje(c, 71, 27, tekst); };
+const weg = (c, y = 66, h = 26) => { blok(c, -4, y, 108, h, KLEUR.weg, 1.8); for (const [a, b] of [[12, 8], [37, 17], [63, 7], [88, 16]]) rond(c, a, y + b, 1.3, "#b59660", 0); };
+const plas = (c, x, y, rx, ry) => { ovaal(c, x, y, rx, ry, KLEUR.teer, 1.8); ovaal(c, x - rx * .35, y - ry * .3, rx * .26, ry * .18, "#7a6a5c", 0); };
+const bliksem = (c, p, kleur = "#7be0ff", d = 4) => { lijn(c, p, I, d + 3.4); lijn(c, p, kleur, d); lijn(c, p, "#fff", d * .36); };
+const duizel = (c, x, y, r = 13) => { boog(c, x, y, r, r * .34, 0, 7, "#fff", 1.4, 0); for (const a of [.3, 2.3, 4.4]) tekenSter(c, x + Math.cos(a) * r, y + Math.sin(a) * r * .34, 5); };
+const klokje = (c, x, y, m = 1, r = 0) => op(c, x, y, m, c => { boog(c, 0, -20, 5, 5, 0, 7, KLEUR.goud, 2.4); vorm(c, [[-5, -17], [5, -17], [10, -4], [12, 9], [18, 15], [-18, 15], [-12, 9], [-10, -4]], KLEUR.goud, 2); rond(c, 0, 18, 4.4, KLEUR.hout, 1.7); lijn(c, [[-5, -10], [-8, 5]], "#fff3c4", 3); lijn(c, [[-12, 9], [12, 9]], I, 1.3); }, r);
+const bank = (c, x, y, b) => { blok(c, x, y, b, 6, KLEUR.houtLicht, 1.6); for (const k of [5, b - 8]) blok(c, x + k, y + 6, 4, 11, KLEUR.hout, 1.4); };
+
+// --- De 44 tekeningen ---
+const KUNST = {
+  // Arrow Storm
+  storm: { veld: ["#3f6aa8", "#274a80"], grond: 0,
+    1: c => { ovaal(c, 50, 72, 45, 19, KLEUR.gras, 2); c.setLineDash([5, 5]); ovaal(c, 50, 72, 27, 11, "rgba(0,0,0,.12)", 2); c.setLineDash([]); pijl(c, 36, 70, 44, -.12); pijl(c, 64, 70, 44, .12); pijl(c, 50, 78, 52); naald(c, 13, 72, .95, -Math.PI / 2); naald(c, 87, 72, .95, Math.PI / 2); },
+    2: c => { op(c, 36, 60, 1.15, c => { for (const [x, r] of [[-7, -.28], [0, 0], [8, .25]]) pijl(c, x * .5, 22, 62, r); vorm(c, [[-13, -10], [13, -10], [10, 28], [-10, 28]], "#9c5a2c", 2); blok(c, -14, -12, 28, 7, KLEUR.goud, 1.6); lijn(c, [[-9, 6], [9, 14]], KLEUR.goud, 3); }, .12); zandloper(c, 75, 60, 1.35); streep(c, [[88, 28, 74, 28], [92, 20, 80, 20]]); },
+    volley: c => { for (const [x, y] of [[20, 84], [33, 92], [46, 86]]) pijl(c, x, y, 42, .3); for (const [x, y] of [[57, 48], [70, 56], [84, 48]]) pijl(c, x, y, 38, .3); for (const [x, y] of [[20, 88], [33, 95], [46, 89]]) streep(c, [[x - 7, y, x - 11, y - 4], [x + 6, y, x + 10, y - 4]], "#ffd766", 2.4); op(c, 80, 80, 1, c => { rond(c, 0, 0, 13, KLEUR.goud, 2); c.font = '800 22px "Grenze Gotisch",Georgia,serif'; c.textAlign = "center"; c.fillStyle = I; c.fillText("2", 0, 7); }); },
+    pinned: c => { weg(c, 70, 34); V(c, "footman", 50, 86, 2.3); pijl(c, 27, 91, 40, -.35); pijl(c, 74, 92, 42, .4); pijl(c, 42, 96, 26, -.1, .9); pijl(c, 61, 97, 24, .15, .9); lijn(c, [[72, 16], [72, 27]], I, 6); lijn(c, [[72, 16], [72, 27]], "#ffd766", 3); rond(c, 72, 33, 2.4, "#ffd766", 1.2); } },
+  // Militia
+  militie: { veld: ["#7f9b45", "#587030"], grond: 1,
+    1: c => { S(c, 38, 88, 2.35, "farmer"); hart(c, 76, 34, 1.35); streep(c, [[76, 60, 76, 74], [69, 67, 83, 67]], "#fff", 4.4); },
+    2: c => { for (const [x, y] of [[16, 72], [38, 68], [62, 68], [84, 72]]) S(c, x, y, 1.15, "farmer"); knal(c, 50, 72, 31, "#ffe08a"); S(c, 48, 93, 1.75, "farmer"); },
+    chickens: c => { weg(c, 60, 44); op(c, 78, 66, 1.1, c => tekenKip(c, 0, 0, 0)); op(c, 86, 88, 1.2, c => tekenKip(c, 0, 0, 0)); op(c, 44, 91, 3.1, c => tekenKip(c, 0, 0, 0)); streep(c, [[86, 40, 97, 38], [82, 48, 98, 48]]); lijn(c, [[10, 24], [15, 36]], KLEUR.rood, 4); lijn(c, [[22, 16], [25, 30]], KLEUR.rood, 4); },
+    shove: c => { weg(c, 72, 36); V(c, "footman", 70, 88, 1.45, .55); S(c, 24, 92, 1.75, "farmer"); op(c, 44, 66, 1, c => { stok(c, [[-18, 6], [4, 0]], KLEUR.houtLicht, 3); lijn(c, [[15, -9], [4, -7], [7, 8], [18, 6]], I, 3); lijn(c, [[5, 0], [18, -2]], I, 3); }); knal(c, 69, 60, 8); streep(c, [[88, 34, 95, 26], [92, 46, 99, 42], [80, 26, 83, 17]], "#fff", 3); } },
+  // Archer Tower
+  archer: { veld: ["#79a9b8", "#4f8296"], grond: 1,
+    1: c => { T(c, "archer", 25, 90, 1.35, 1); c.setLineDash([5, 5]); c.beginPath(); c.moveTo(30, 34); c.quadraticCurveTo(62, 6, 84, 48); c.strokeStyle = "#fff"; c.lineWidth = 3; c.stroke(); c.setLineDash([]); pijl(c, 87, 58, 24, -.42, .95); ovaal(c, 80, 84, 16, 6.5, WIT, 1.8); ovaal(c, 80, 84, 10, 4, KLEUR.rood, 1.2); ovaal(c, 80, 84, 4, 1.7, WIT, 0); },
+    2: c => { knal(c, 66, 66, 31); knal(c, 66, 66, 18, "#fff"); pijl(c, 70, 70, 78, -.79, 1.15); },
+    doubleShot: c => { const p = [[22, 14], [38, 30], [42, 50], [38, 70], [22, 86]]; lijn(c, [[22, 14], [16, 50], [22, 86]], I, 1.8); lijn(c, p, I, 9.4); lijn(c, p, KLEUR.houtLicht, 6); blok(c, 37, 43, 9, 14, KLEUR.blauw, 1.6); pijl(c, 92, 40, 72, -Math.PI / 2 - .1, 1); pijl(c, 82, 71, 44, -Math.PI / 2 + .22, .85); streep(c, [[52, 88, 62, 90], [56, 20, 68, 18]]); },
+    sharpTips: c => { op(c, 60, 58, 1, c => { vorm(c, [[-26, -32], [26, -32], [24, 6], [0, 34], [-24, 6]], "#b9bcc2", 2.4); vorm(c, [[0, -32], [26, -32], [24, 6], [0, 34]], "#8f939c", 0); vorm(c, [[-4, -12], [3, -20], [2, -8], [14, -10], [5, 0], [10, 12], [-2, 5], [-10, 13], [-9, 1], [-18, -4]], I, 0); }); pijl(c, 74, 70, 72, -.85, 1.25, "#fff"); streep(c, [[84, 60, 94, 56], [82, 74, 90, 80], [70, 82, 72, 92]], "#ffd766", 3); } },
+  // Barracks
+  barracks: { veld: ["#a8543f", "#7a3427"], grond: 1,
+    1: c => { S(c, 38, 88, 2.4); hart(c, 77, 34, 1.35); streep(c, [[77, 60, 77, 74], [70, 67, 84, 67]], "#fff", 4.4); },
+    2: c => { bank(c, 2, 76, 44); blok(c, 4, 66, 36, 11, WIT, 1.7); vorm(c, [[19, 64], [46, 64], [46, 78], [17, 78]], KLEUR.blauw, 1.8); ovaal(c, 11, 67, 8, 5, "#fff", 1.5); S(c, 72, 95, 1.6, "guard", { slaat: .02 }); boog(c, 33, 56, 25, 24, 3.4, 5.4, "#ffd766", 4.4); op(c, 50, 39, .85, c => vorm(c, [[-9, -6], [10, -6], [2, 12]], "#ffd766", 1.8), -.4); zandloper(c, 80, 27, 1.15); },
+    bonk: c => { V(c, "footman", 46, 98, 2.7); knal(c, 50, 30, 21); op(c, 66, 20, 1.5, c => { stok(c, [[0, 0], [20, -10]], KLEUR.houtLicht, 4); rond(c, -5, 3, 9, "#8d8d99", 1.6); for (const a of [2, 3, 4, 1]) vorm(c, [[-5 + Math.cos(a) * 8, 3 + Math.sin(a) * 8], [-5 + Math.cos(a + .18) * 15, 3 + Math.sin(a + .18) * 15], [-5 + Math.cos(a + .4) * 8, 3 + Math.sin(a + .4) * 8]], "#8d8d99", 1); }); for (const [x, y] of [[16, 30], [22, 12], [84, 56]]) tekenSter(c, x, y, 8); },
+    nephew: c => { S(c, 34, 90, 2.35); op(c, 76, 90, 1.35, c => { benen(c, 0, 0, 0); blok(c, -5, -16, 10, 9, KLEUR.blauw, 1.3); rond(c, 0, -19, 4.6, KLEUR.huid, 1.2); for (const k of [-1.8, 1.8]) rond(c, k, -18, .9, I, 0); lijn(c, [[-1.500, -15.500], [1.500, -15.500]], I, 1); helm(c, 0, -20, 8.5, "#b9bcc2"); stok(c, [[8, -6], [13, -16]], "#e8e6df", 1.6); lijn(c, [[6, -9], [11, -7]], I, 2); }); } },
+  // Market
+  market: { veld: ["#d08d3e", "#a5652a"], grond: 1,
+    1: c => { T(c, "market", 36, 86, 1.6, 1); for (const [x, n] of [[72, 3], [86, 5]]) for (let i = 0; i < n; i++) { ovaal(c, x, 88 - i * 7, 9, 4.6, KLEUR.goud, 1.7); ovaal(c, x, 87 - i * 7, 5, 2, "#f3cd62", 0); } naald(c, 86, 38, 1, 0, WIT); },
+    2: c => bouw(c, "market", "−10", 1.5),
+    street: c => { weg(c, 62, 40); op(c, 45, 82, 1.2, c => { for (const x of [-15, 15]) { rond(c, x, 2, 8, KLEUR.houtLicht, 1.8); rond(c, x, 2, 2, I, 0); } vorm(c, [[-26, -18], [24, -18], [20, -4], [-22, -4]], KLEUR.hout, 1.8); stok(c, [[24, -14], [38, -20]], KLEUR.houtLicht, 2.4); for (const x of [-18, 16]) stok(c, [[x, -18], [x, -44]], KLEUR.houtLicht, 2.2); for (let i = 0; i < 5; i++) vorm(c, [[-26 + i * 10, -52], [-16 + i * 10, -52], [-15 + i * 10, -38], [-21 + i * 10, -34], [-27 + i * 10, -38]], i % 2 ? WIT : KLEUR.rood, 1.5); for (const [x, k] of [[-14, "#c8412f"], [-5, KLEUR.goud], [4, "#7da03c"], [12, "#c8412f"]]) rond(c, x, -21, 5, k, 1.4); }); munt(c, 82, 26, 9); munt(c, 91, 46, 7); op(c, 84, 90, 1.3, c => { helm(c, 0, 0, 8); lijn(c, [[-10, 0], [10, 0]], I, 2.4); }, .5); },
+    brave: c => { const h = []; for (let i = 0; i <= 16; i++) { const a = 2.85 - i * .165, d = 2.5 + i * .72; h.push([44 + Math.cos(a) * (32 + d), 40 + Math.sin(a) * (32 + d)]); } for (let i = 16; i >= 0; i--) { const a = 2.85 - i * .165, d = 2.5 + i * .72; h.push([44 + Math.cos(a) * (32 - d), 40 + Math.sin(a) * (32 - d)]); } vorm(c, h, WIT, 2.2); for (const [i, j] of [[0, 1], [5, 6], [10, 11], [14, 16]]) vorm(c, [h[i], h[j], h[33 - j], h[33 - i]], KLEUR.goud, 1.6); op(c, 76, 44.5, 1, c => ovaal(c, 0, 0, 16, 5.5, "#7a4a22", 2.2), .06); munt(c, 66, 20, 7.5); munt(c, 84, 15, 9); munt(c, 48, 9, 6); streep(c, [[58, 32, 54, 26], [94, 32, 98, 26]], "#ffd766", 3); } },
+  // Cauldron
+  cauldron: { veld: ["#c8652f", "#93401d"], grond: 1,
+    1: c => bouw(c, "cauldron", "−10", 1.6),
+    2: c => { T(c, "cauldron", 38, 94, 1.45, 1, null, .3); zandloper(c, 83, 40, 1.05); streep(c, [[8, 30, 3, 40], [13, 20, 5, 26]]); },
+    fullKettle: c => { const o = "#eeb530"; vorm(c, [[30, 76], [20, 98], [38, 92]], "#33333c", 1.8); vorm(c, [[70, 76], [80, 98], [62, 92]], "#33333c", 1.8); c.beginPath(); c.moveTo(12, 42); c.bezierCurveTo(4, 104, 96, 104, 88, 42); c.closePath(); c.fillStyle = "#4a4a55"; c.fill(); c.lineWidth = 2.4; c.strokeStyle = I; c.stroke(); boog(c, 38, 60, 17, 24, 2.3, 3.1, "#7d7d8a", 3.6, 0); ovaal(c, 50, 42, 42, 12, "#33333c", 2.2); c.beginPath(); c.moveTo(14, 38); c.lineTo(14, 60); c.arc(20, 60, 6, Math.PI, 0, true); c.lineTo(26, 51); c.arc(31, 51, 5, Math.PI, 0); c.lineTo(36, 70); c.arc(42, 70, 6, Math.PI, 0, true); c.lineTo(48, 54); c.arc(54, 54, 6, Math.PI, 0); c.lineTo(60, 60); c.arc(65, 60, 5, Math.PI, 0, true); c.lineTo(70, 51); c.arc(74, 51, 4, Math.PI, 0); c.lineTo(78, 66); c.arc(82, 66, 4, Math.PI, 0, true); c.lineTo(86, 38); c.closePath(); c.fillStyle = o; c.fill(); c.lineWidth = 2; c.stroke(); ovaal(c, 50, 38, 37, 10, "#f7c94d", 1.9); for (const [x, y, r] of [[34, 34, 8], [55, 28, 11], [72, 36, 6], [44, 14, 5], [68, 10, 4]]) { rond(c, x, y, r, "#ffe08a", 1.7); rond(c, x - r * .3, y - r * .3, r * .25, "#fff", 0); } },
+    rushHour: c => { for (const [x, y] of [[14, 84], [38, 82], [62, 82], [86, 84], [26, 98], [50, 98], [74, 98]]) V(c, "footman", x, y, 1.25); c.beginPath(); c.moveTo(24, 24); c.bezierCurveTo(12, 34, 12, 46, 8, 58); c.quadraticCurveTo(24, 48, 34, 60); c.quadraticCurveTo(42, 48, 54, 57); c.bezierCurveTo(48, 44, 46, 40, 44, 34); c.closePath(); c.fillStyle = "#eeb530"; c.fill(); c.lineWidth = 2; c.strokeStyle = I; c.stroke(); op(c, 46, 20, 1.25, c => { c.beginPath(); c.arc(0, 0, 17, -.2, Math.PI + .2); c.closePath(); c.fillStyle = "#4a4a55"; c.fill(); c.lineWidth = 1.8; c.strokeStyle = I; c.stroke(); blok(c, -19, -7, 38, 5, "#33333c", 1.6); }, Math.PI * .5 + .55); streep(c, [[76, 10, 92, 6], [78, 21, 97, 21], [74, 33, 89, 37]], "#fff", 3.2); } },
+  // Trebuchet
+  trebuchet: { veld: ["#8c9a6a", "#64744a"], grond: 1,
+    1: c => bouw(c, "trebuchet", "−10", 1.35),
+    2: c => { T(c, "trebuchet", 40, 94, 1.3, 1, null, 0); boog(c, 40, 62, 40, 40, -1.95, -.8, "#fff", 3.8); op(c, 70, 36, .8, c => vorm(c, [[-9, -5], [9, -5], [0, 12]], "#fff", 1.8), -.6); zandloper(c, 85, 62, 1.05); streep(c, [[4, 60, 13, 70], [2, 72, 10, 80], [12, 52, 19, 60]], "#ffd766", 3.2); },
+    bounce: c => { weg(c, 70, 36); c.setLineDash([6, 5]); for (const p of [[2, 14, 20, 34, 32, 70], [38, 70, 50, 26, 66, 36]]) { c.beginPath(); c.moveTo(p[0], p[1]); c.quadraticCurveTo(p[2], p[3], p[4], p[5]); c.strokeStyle = "#fff"; c.lineWidth = 3.4; c.stroke(); } c.setLineDash([]); knal(c, 35, 78, 14); V(c, "footman", 16, 94, 1.15, -.6); rond(c, 70, 42, 15, "#8f8a84", 2.2); rond(c, 65, 37, 4.5, "#b8b2a8", 0); lijn(c, [[74, 48], [79, 42]], I, 1.8); V(c, "footman", 64, 96, 1.1); V(c, "footman", 86, 94, 1.1); },
+    bigGame: c => { vorm(c, [[14, 16], [50, 6], [86, 16], [82, 62], [50, 94], [18, 62]], KLEUR.hout, 2.6); vorm(c, [[21, 22], [50, 14], [79, 22], [75, 59], [50, 84], [25, 59]], KLEUR.houtLicht, 1.4); const v = "#6b5048"; for (const k of [-1, 1]) vorm(c, [[50 + k * 14, 36], [50 + k * 32, 22], [50 + k * 24, 45]], v, 1.8); ovaal(c, 50, 48, 21, 20, v, 2); for (const x of [-8, 0, 8]) lijn(c, [[50 + x, 30], [50 + x * 1.2, 22]], I, 3); for (const k of [-1, 1]) { rond(c, 50 + k * 9, 44, 3.6, "#ffd766", 1.3); rond(c, 50 + k * 8, 45, 1.4, I, 0); lijn(c, [[50 + k * 14, 36], [50 + k * 5, 40]], I, 3); vorm(c, [[50 + k * 10, 64], [50 + k * 20, 50], [50 + k * 15, 66]], "#fff", 1.5); } ovaal(c, 50, 60, 12, 8.500, "#a37a6b", 1.8); for (const k of [-4, 4]) ovaal(c, 50 + k, 60, 2, 3, I, 0); } },
+  // Tar Maker
+  tarMaker: { veld: ["#8a7f9c", "#5f5574"], grond: 0,
+    1: c => { plas(c, 42, 82, 38, 13); const l = [[30, 24], [52, 24], [52, 56], [70, 64], [70, 76], [28, 76]]; vorm(c, l, "#8a4b2a", 2.2); blok(c, 27, 20, 28, 9, "#b3713f", 1.8); for (const [x, y] of [[30, 90], [44, 94], [62, 88]]) vorm(c, [[x - 4, 78], [x + 4, 76], [x + 2, y], [x - 2, y]], KLEUR.teer, 0); vorm(c, [[24, 72], [74, 70], [76, 84], [22, 84]], KLEUR.teer, 0); zandloper(c, 83, 36, 1.15); },
+    2: c => { ovaal(c, 50, 58, 44, 26, "rgba(255,255,255,.18)", 0); plas(c, 50, 58, 32, 18); for (const [x, y, r] of [[8, 58, -Math.PI / 2], [92, 58, Math.PI / 2], [50, 27, 0], [50, 90, Math.PI]]) naald(c, x + (x < 20 ? 4 : x > 80 ? -4 : 0), y, .95, r); },
+    puddle: c => { weg(c, 34, 80); plas(c, 48, 66, 36, 17); V(c, "footman", 62, 74, 1.9); ovaal(c, 62, 75, 13, 5, KLEUR.teer, 0); for (const x of [-9, 0, 8]) vorm(c, [[59 + x, 75], [65 + x, 75], [62 + x * .7, 62]], KLEUR.teer, 0); for (const [x, y] of [[18, 58], [30, 68], [16, 74]]) ovaal(c, x, y, 4.500, 3, "#7a6a5c", 1.2); },
+    fingers: c => { op(c, 48, 56, 1.15, c => { blok(c, -16, 14, 32, 30, KLEUR.rood, 2); for (const [x, h, r] of [[-15, 32, -.22], [-5, 40, -.06], [6, 38, .08], [16, 29, .24]]) { c.save(); c.translate(x, 0); c.rotate(r); c.beginPath(); c.roundRect(-5, -h, 10, h + 8, 5); c.fillStyle = KLEUR.huid; c.fill(); c.lineWidth = 2; c.strokeStyle = I; c.stroke(); c.beginPath(); c.roundRect(-5, -h, 10, h * .62, 5); c.fillStyle = KLEUR.teer; c.fill(); lijn(c, [[-2, -h + 5], [-2, -h + 11]], "#8a7a6c", 2); c.restore(); } c.save(); c.translate(-20, 8); c.rotate(-.95); c.beginPath(); c.roundRect(-5, -20, 11, 28, 5); c.fillStyle = KLEUR.teer; c.fill(); c.lineWidth = 2; c.strokeStyle = I; c.stroke(); c.restore(); c.beginPath(); c.roundRect(-20, -4, 41, 25, 9); c.fillStyle = KLEUR.huid; c.fill(); c.lineWidth = 2; c.stroke(); for (const [x, l] of [[-13, 12], [-3, 20], [8, 9]]) vorm(c, [[x - 4, -5], [x + 5, -5], [x + 2, l], [x - 1, l]], KLEUR.teer, 0); }); for (const [a, b] of [[[36, 27], [47, 24]], [[52, 24], [60, 28]]]) lijn(c, [a, [(a[0] + b[0]) / 2, a[1] + 9], b], KLEUR.teer, 3); } },
+  // Wizard
+  wizard: { veld: ["#5a3f94", "#38245f"], grond: 0,
+    1: c => { bliksem(c, [[14, 30], [30, 42], [26, 52], [46, 60]]); bliksem(c, [[50, 58], [58, 44], [66, 54], [88, 38]]); rond(c, 14, 28, 11, "#bfe9ff", 2); rond(c, 11, 24, 3.500, "#fff", 0); V(c, "footman", 47, 90, 1.35); V(c, "footman", 86, 74, 1.35); naald(c, 80, 17, 1, Math.PI / 2); },
+    2: c => bouw(c, "wizard", "−15", 1.15, 84),
+    golden: c => { for (const [x, y] of [[86, 16], [92, 44], [84, 72], [58, 88]]) { bliksem(c, [[24, 28], [(24 + x) / 2 + 4, (28 + y) / 2 - 6], [(24 + x) / 2 - 3, (28 + y) / 2 + 3], [x, y]], "#ffd23f", 5); knal(c, x, y, 9.500, "#fff"); } knal(c, 24, 28, 23, "#ffd23f"); rond(c, 24, 28, 12, "#fff3c4", 2.2); rond(c, 20, 23, 3.500, "#fff", 0); },
+    wrongTurn: c => { blok(c, -4, 80, 108, 24, "#4b7a3e", 1.8); stok(c, [[33, 94], [33, 14]], KLEUR.houtLicht, 5); vorm(c, [[56, 16], [16, 16], [5, 27], [16, 38], [56, 38]], KLEUR.houtLicht, 2); lijn(c, [[46, 27], [18, 27]], I, 4); lijn(c, [[25, 20], [17, 27], [25, 34]], I, 4); V(c, "knight", 70, 95, 1.7); c.font = '800 25px "Grenze Gotisch",Georgia,serif'; c.textAlign = "center"; c.lineWidth = 4; c.strokeStyle = I; c.strokeText("?", 86, 40); c.fillStyle = "#7be0ff"; c.fillText("?", 86, 40); } },
+  // Ballista
+  ballista: { veld: ["#4f8f87", "#2f665f"], grond: 1,
+    1: c => bouw(c, "ballista", "−10", 1.35),
+    2: c => { knal(c, 67, 67, 31); knal(c, 67, 67, 18, "#fff"); op(c, 72, 72, 1, c => { stok(c, [[0, -14], [0, -84]], KLEUR.hout, 7); vorm(c, [[0, 4], [-11, -19], [0, -13], [11, -19]], "#e8edf2", 2.2); for (const y of [-26, -34]) lijn(c, [[-4, y], [4, y]], KLEUR.goud, 3.4); for (const k of [-1, 1]) vorm(c, [[k * 4, -62], [k * 13, -70], [k * 13, -88], [k * 4, -80]], KLEUR.rood, 1.7); }, -.79); },
+    skewer: c => { stok(c, [[2, 56], [86, 44]], KLEUR.hout, 5); for (const [x, y, k] of [[20, 58, 1], [43, 55, 1.12], [67, 52, 1.25]]) op(c, x, y, k * 1.45, c => { rond(c, 0, 0, 7, KLEUR.huid, 1.4); helm(c, 0, -1, 8, KLEUR.steenDonker); lijn(c, [[-9, -1], [9, -1]], I, 1.8); lijn(c, [[-4, 2], [-1, 3.500]], I, 1.2); lijn(c, [[4, 2], [1, 3.500]], I, 1.2); rond(c, 0, 5, 1.6, I, 0); }); vorm(c, [[99, 42], [80, 35], [84, 45], [82, 54]], "#e8edf2", 2.2); for (const [x, y, r] of [[22, 88, 4], [45, 88, 6], [70, 87, 8.500]]) tekenSter(c, x, y, r * 1.3); },
+    quickWinch: c => { op(c, 46, 54, 1.2, c => { for (let i = 0; i < 8; i++) { c.save(); c.rotate(i * Math.PI / 4); blok(c, -5, -31, 10, 11, KLEUR.houtLicht, 1.8); c.restore(); } rond(c, 0, 0, 23, KLEUR.houtLicht, 2.2); rond(c, 0, 0, 15, KLEUR.hout, 1.6); for (const a of [0, 1.05, 2.1]) lijn(c, [[Math.cos(a) * 14, Math.sin(a) * 14], [-Math.cos(a) * 14, -Math.sin(a) * 14]], KLEUR.houtLicht, 3); rond(c, 0, 0, 5, "#8d8d99", 1.7); stok(c, [[0, 0], [22, 18], [29, 12]], "#8d8d99", 3.4); }); boog(c, 46, 54, 45, 45, -1.1, .15, "#fff", 4); op(c, 91, 66, .9, c => vorm(c, [[-9, -6], [9, -6], [0, 10]], "#fff", 1.8), .1); } },
+  // Bell Tower
+  bellTower: { veld: ["#b9776c", "#87473f"], grond: 1,
+    1: c => bouw(c, "bellTower", "−10", 1.35),
+    2: c => { for (const r of [46, 36, 26]) for (const k of [0, Math.PI]) boog(c, 50, 50, r, r, k - .62, k + .62, r === 46 ? "#ffd766" : "#fff", r === 46 ? 5 : 3.6); klokje(c, 50, 50, 1.25); },
+    wakeUp: c => { op(c, 66, 32, 1.15, c => klokje(c, 0, 0, 1, .38)); streep(c, [[92, 20, 98, 14], [94, 36, 99, 36], [38, 28, 32, 22]], "#ffd766", 3.4); bank(c, 4, 80, 62); vorm(c, [[26, 66], [64, 68], [66, 82], [24, 82]], "#6f8fc4", 1.9); op(c, 20, 66, 1.6, c => { rond(c, 0, 0, 7.500, KLEUR.huid, 1.4); for (const k of [-3, 3]) { rond(c, k, -1, 2.2, "#fff", 1); rond(c, k, -1, .9, I, 0); } ovaal(c, 0, 4, 1.8, 2.3, I, 0); ovaal(c, 0, -7, 11, 2.8, "#e7c766", 1.3); helm(c, 0, -8, 5.500, "#e7c766"); }); streep(c, [[4, 46, 9, 51], [20, 38, 20, 45]], "#fff", 3); },
+    dinner: c => { klokje(c, 28, 28, .95, -.35); streep(c, [[50, 16, 56, 11], [52, 28, 59, 28]], "#ffd766", 3); ovaal(c, 58, 82, 40, 11, WIT, 2); ovaal(c, 58, 80, 30, 7.500, "#e4d6b4", 1.2); ovaal(c, 56, 66, 26, 17, "#b9692c", 2.2); ovaal(c, 48, 59, 10, 5, "#dd9450", 0); for (const [x, y, r] of [[80, 62, .9], [76, 74, 1.35]]) op(c, x, y, 1, c => { ovaal(c, 0, 0, 8, 11, "#a85c25", 1.8); stok(c, [[0, -10], [0, -19]], "#fff", 3.400); for (const k of [-2.6, 2.6]) rond(c, k, -21, 3, "#fff", 1.4); }, r); for (const x of [42, 54, 66]) { c.beginPath(); c.moveTo(x, 44); c.bezierCurveTo(x - 6, 38, x + 6, 34, x, 27); c.strokeStyle = "#fff"; c.lineWidth = 2.8; c.stroke(); } } },
+};
+
+// Tekent een miniatuur: gekleurd veld met een ruitpatroon, zoals in een verlucht handschrift, en daarop de voorstelling
+function miniatuur(c, rij, stap) {
+  const k = KUNST[rij], g = c.createLinearGradient(0, 0, 0, 100); g.addColorStop(0, k.veld[0]); g.addColorStop(1, k.veld[1]); c.fillStyle = g; c.fillRect(0, 0, 100, 100); c.lineJoin = c.lineCap = "round";
+  c.strokeStyle = "rgba(255,240,190,.17)"; c.lineWidth = 1.2; for (let i = -100; i < 200; i += 16) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 100, 100); c.moveTo(i + 100, 0); c.lineTo(i, 100); c.stroke(); }
+  c.fillStyle = "rgba(255,226,140,.3)"; for (let y = 0; y <= 100; y += 16) for (let x = 0; x <= 104; x += 16) { c.beginPath(); c.arc(x + 4 + (y / 16 % 2) * 0, y, 1.2, 0, 7); c.fill(); }
+  if (k.grond) { c.beginPath(); c.moveTo(-4, 80); c.quadraticCurveTo(50, 70, 104, 80); c.lineTo(104, 104); c.lineTo(-4, 104); c.closePath(); c.fillStyle = KLEUR.gras; c.fill(); c.lineWidth = 1.8; c.strokeStyle = I; c.stroke(); }
+  c.save(); k[stap](c); c.restore();
+}
+
+// Tekent de miniatuur in zijn gouden lijst. Elke tekening wordt een keer gemaakt en daarna hergebruikt; groot = de versie bij de uitleg
+const klaar = new Map();
+return (rij, stap, groot = false) => {
+  const naam = rij + "/" + stap + "/" + groot, maat = groot ? 336 : 240; if (klaar.has(naam)) return klaar.get(naam);
+  const k = document.createElement("canvas"), c = k.getContext("2d"); k.width = k.height = maat; c.scale(maat / 100, maat / 100); c.lineJoin = c.lineCap = "round";
+  c.save(); c.beginPath(); c.rect(4, 4, 92, 92); c.clip(); c.translate(4, 4); c.scale(.92, .92); miniatuur(c, rij, stap); c.restore();
+  for (const [kleur, dikte] of [[KLEUR.inkt, 7], [KLEUR.goud, 4.2], ["#fbe6a2", 1]]) { c.strokeStyle = kleur; c.lineWidth = dikte; c.strokeRect(4, 4, 92, 92); }
+  if (document.fonts?.check('800 19px "Grenze Gotisch"') !== false) klaar.set(naam, k);      // pas bewaren als het lettertype van de prijskaartjes er is
+  return k;
+};
+})();
 
 // Starten
 laden();
