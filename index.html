@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Trouble at the Gate, versie 1.5.2, 23 december 2026 -->
+<!-- Trouble at the Gate, versie 1.5.3, 24 december 2026 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -186,6 +186,7 @@ body{position:fixed; inset:0; display:flex; flex-direction:column; color:var(--i
 /* De uitleg na een tik: de tekening groot, met de tekst ernaast */
 .smiduit{display:flex; align-items:center; gap:12px; margin-top:9px} .smiduit canvas{flex:none; width:112px; height:112px}
 #blad .smidtekst{flex:1 1 0; min-width:0; margin:0; font-size:15px; line-height:1.3} .smidtekst b{display:block; margin-bottom:3px; font:700 21px/1.05 var(--sier)} .smidrij.opslot .stappen{opacity:.55}
+#blad .terugknop{width:auto; min-height:44px; margin:8px 0 0; padding:4px 10px; font-size:18px}      /* de knop Take back (1.5.3) */
 @media (max-width:350px){ #blad .smidstap{font-size:11px} .smiduit canvas{width:84px; height:84px} }
 /* Hoeveel keer een kracht klaarstaat (Second Volley, 1.3) */
 .aantal{position:absolute; right:3px; bottom:2px; min-width:19px; padding:1px 4px; border-radius:9px; background:var(--blauw); color:#fff; font:700 16px/1 var(--sier)} .aantal:empty{display:none}
@@ -242,7 +243,7 @@ body{position:fixed; inset:0; display:flex; flex-direction:column; color:var(--i
    een bereik van 90 is bijvoorbeeld een kwart van de breedte.
    ==================================================================== */
 
-const VERSIE = "1.5.2";
+const VERSIE = "1.5.3";
 
 // --- Het potje ---
 const START = {
@@ -385,6 +386,17 @@ const TORENS = {
       sticky: { naam: "Sticky Tar", uitleg: "Enemies almost stand still.", prijs: 130, schade: 10, bereik: 116, tempo: 1.5, gebied: 42, traag: 0.2, teertijd: 4 },
       black:  { naam: "Black Pitch", uitleg: "Tar lights itself and burns for longer.", prijs: 130, schade: 10, bereik: 116, tempo: 1.6, gebied: 42, traag: 0.45, teertijd: 4, brand: 12, brandtijd: 4 },
     },
+  },
+};
+
+// --- De gouden toren (1.5.3, D12) --- na de tweesprong kan een toren nog een keer verbeteren: hij wordt goud en een klein beetje sterker.
+// prijs = kosten in goud. keer = per toren welke getallen groter worden: 1.05 is 5% meer.
+// Een toren die hier niet bij staat, kan niet goud worden. De Market staat er expres niet bij: die maakt juist nog meer goud.
+const GOUDEN = {
+  prijs: 300,
+  keer: {
+    archer: { schade: 1.05, brand: 1.05 }, barracks: { levens: 1.05, schade: 1.05 }, cauldron: { schade: 1.05, brand: 1.05 },
+    trebuchet: { schade: 1.05 }, tarMaker: { schade: 1.05, brand: 1.05 }, wizard: { schade: 1.05 }, ballista: { schade: 1.05 }, bellTower: { bereik: 1.05 },
   },
 };
 
@@ -748,7 +760,7 @@ const KAARTEN = {
     },
   },
   darkForest: {
-    id: "darkForest", naam: "Dark Forest", breedte: 360, hoogte: 600, plaats: [142, 92], golven: GOLVEN_WOUD, na: "greenValley", wint: ["ballista"], muziek: "mist", muziekBaas: "jacht",
+    id: "darkForest", naam: "Dark Forest", breedte: 360, hoogte: 600, plaats: [142, 92], golven: GOLVEN_WOUD, na: "greenValley", vuur: [67, 398], wint: ["ballista"], muziek: "mist", muziekBaas: "jacht",
     levens: { squire: 0.7, knight: 0.98, king: 1.25 },
     weg: [[292,-100],[292,-20],[278,46],[190,72],[92,90],[54,166],[58,262],[116,326],[204,338],[276,350],[302,404],[266,450],[200,470],[180,508],[180,548]],
     plekken: {
@@ -799,6 +811,21 @@ const MIST = [[292, 84], [300, 30]];
 const KLEUR = { inkt:"#2e2016", gras:"#86ab55", grasDonker:"#6d9242", weg:"#dcc08a", water:"#6fa6b8",
   steen:"#c9c1b0", steenDonker:"#a1988a", hout:"#8b5a2b", houtLicht:"#b98548", blauw:"#2857a4", rood:"#b3261e", goud:"#e0ac2b",
   huid:"#efc79d", vuur:"#e8622a", perkament:"#f2e4c1", teer:"#33291f" };
+
+// --- Diepte in beeld (1.5.3, L1 tot L7) --- alles van 0 (uit) tot 1 (heel sterk), tenzij er iets anders staat.
+const DIEPTE = {
+  schaduw: 0.34,          // hoe donker de schaduw op de grond is (L1)
+  schaduwLang: 0.6,       // hoe ver de schaduw naar rechts valt, en
+  schaduwPlat: 0.4,       // hoe ver naar achter
+  licht: 0.3,             // hoe licht de linkerkant is van torens, bomen en vijanden (L2)
+  donker: 0.44,           // hoe donker hun rechterkant is
+  weg: true,              // de uitgesleten weg met karrensporen (L3). true = aan, false = uit
+  gras: 1,                // hoe duidelijk het gras glooit (L4)
+  kasteel: true,          // het kasteel met dikte (L5)
+  verte: 1,               // hoe bleek het landschap bovenaan wordt, en hoe warm onderaan (L6)
+  gloed: 1,               // hoe sterk vuur gloeit (L7)
+  gloedMax: 16,           // hooguit zoveel gloeiende vuren tegelijk, zodat het spel soepel blijft
+};
 
 /* ====================================================================
    HOOFDSTUK 2   HULPJES
@@ -1128,9 +1155,18 @@ function betaalGolf() {
 // --- Bouwen, verbeteren en verkopen ---
 
 // De getallen van een toren zoals hij nu is. Met een tweede gegeven: zoals hij zou worden.
-const waarden = t => t.top ? sterker(t.soort, TORENS[t.soort].top[t.top]) : sterker(t.soort, TORENS[t.soort].stappen[t.stap], !t.stap);
+const waarden = t => t.top ? verguld(t, sterker(t.soort, TORENS[t.soort].top[t.top])) : sterker(t.soort, TORENS[t.soort].stappen[t.stap], !t.stap);
+// Een gouden toren (1.5.3, D12): dezelfde getallen, een klein beetje hoger. Eenmaal uitgerekend wordt het onthouden.
+const goudGeheugen = new WeakMap();
+function verguld(t, s) {
+  if (!t.goud) return s;
+  if (!goudGeheugen.has(s)) { const r = { ...s }, keer = GOUDEN.keer[t.soort] || {}; for (const k in keer) if (s[k]) r[k] = Math.round(s[k] * keer[k] * 100) / 100; goudGeheugen.set(s, r); }
+  return goudGeheugen.get(s);
+}
+const kanGoud = t => !!(t && t.top && !t.goud && GOUDEN.keer[t.soort]);
 const nieuweToren = soort => waarden({ soort, stap: 0 });
-const torenNaam = t => t.top ? TORENS[t.soort].top[t.top].naam : TORENS[t.soort].naam;
+const torenNaam = t => (t.goud ? "Golden " : "") + torenNaamGewoon(t);
+const torenNaamGewoon = t => t.top ? TORENS[t.soort].top[t.top].naam : TORENS[t.soort].naam;
 const isVrij = soort => !TORENS[soort].slot || bewaard.vrij.includes(soort);
 
 // Kan een nieuwe toren vanaf deze plek de weg raken? Zo niet, dan is hij daar grijs (1.1, Q3).
@@ -1175,9 +1211,15 @@ function vlagBegin(plek) {
   return best;
 }
 
-// keuze is alleen nodig bij de tweesprong
+// keuze is alleen nodig bij de tweesprong, en is "goud" voor de gouden toren (1.5.3)
 function verbeter(plek, keuze) {
   const t = G && !G.klaar && G.torens[plek];
+  if (keuze === "goud" && kanGoud(t) && G.goud >= GOUDEN.prijs) {
+    G.goud -= GOUDEN.prijs; t.vers += GOUDEN.prijs; t.goud = true;
+    if (TORENS[t.soort].soort === "soldaten") zetSoldaten(plek);
+    hamerOp(plek); geluid("munt"); bewaar();
+    return true;
+  }
   if (!t || t.top) return false;
   const s = t.stap < 2 ? TORENS[t.soort].stappen[t.stap + 1] : TORENS[t.soort].top[keuze];
   if (!s || G.goud < s.prijs) return false;
@@ -2004,10 +2046,69 @@ function lijn(c, punten, kleur, dikte) {
 }
 // Een stok met een inktrand eromheen
 function stok(c, punten, kleur, dikte) { lijn(c, punten, KLEUR.inkt, dikte + 2); lijn(c, punten, kleur, dikte); }
+let bakTijd = null;                // alleen gevuld als er een vast plaatje gemaakt wordt: het moment dat de vlammen en bubbels dan laten zien (1.5.3)
+const nuMs = () => bakTijd ?? performance.now();
 function vlam(c, x, y, g) {
-  const w = Math.sin(performance.now() / 90 + x) * g * 0.15;
+  const w = Math.sin(nuMs() / 80 + x) * g * 0.15;
   vorm(c, [[x - g * .5, y], [x - g * .55, y - g * .6], [x - g * .15 + w, y - g * .7], [x + w, y - g * 1.4], [x + g * .25, y - g * .75], [x + g * .55, y - g * .6], [x + g * .5, y]], KLEUR.vuur, 1.2);
   vorm(c, [[x - g * .22, y], [x + w * .5, y - g * .7], [x + g * .22, y]], "#f7d354", 0);
+}
+
+// --- Diepte: alles wat op de kaart staat wordt een keer getekend, met licht, een donkere kant en een schaduw (1.5.3, L1 en L2) ---
+// Daarna wordt alleen het plaatje neergezet. Dat is sneller dan elk beeldje alle lijnen opnieuw tekenen.
+const grondPen = grond.getContext("2d");
+let diepBak = {}, diepMaat = 0, diepVol = 0;
+const DIEPMAX = 14e6;              // zoveel beeldpunten aan plaatjes bewaren we (ongeveer 56 MB); daarna gaat de helft weg die het langst niet gebruikt is
+const kladje = (b, h) => { const k = document.createElement("canvas"); k.width = Math.ceil(b); k.height = Math.ceil(h); return [k, k.getContext("2d", { willReadFrequently: true })]; };
+
+// Zet iets neer op (x, y) = de voeten. naam = een unieke naam voor dit plaatje; vorm(c, x, y) tekent het zelf.
+// o.b en o.h = hoeveel ruimte er links en rechts en naar boven nodig is, o.rond = halve breedte van het lijf (voor het licht)
+// o.plat = zonder schaduw op de grond (vliegers, boten), o.goud = een gouden toren, o.scherp = precies op de beeldpunten zetten
+// Voor knoppen en kaartjes (een ander doek dan de kaart) blijft de gewone tekening zonder diepte.
+function metDiepte(c, naam, x, y, vorm, o) {
+  if (c !== pen && c !== grondPen) return vorm(c, x, y);
+  const m = scherpte * schaal;
+  if (diepMaat !== m) { diepMaat = m; diepBak = {}; diepVol = 0; }                       // ander schermformaat: opnieuw tekenen
+  if (diepVol > DIEPMAX) for (const [n, q] of Object.entries(diepBak).sort((a, b) => a[1].gebruikt - b[1].gebruikt)) { if (diepVol < DIEPMAX / 2) break; diepVol -= q.k.width * q.k.height; delete diepBak[n]; }
+  const p = diepBak[naam] || (diepBak[naam] = maakDiep(vorm, o, m)); p.gebruikt = performance.now();
+  let px = x - p.links, py = y - p.boven;
+  if (o.scherp) { px = (Math.round((px * schaal + randX) * scherpte) / scherpte - randX) / schaal; py = (Math.round((py * schaal + randY) * scherpte) / scherpte - randY) / schaal; }
+  c.drawImage(p.k, px, py, p.k.width / m, p.k.height / m);
+}
+
+function maakDiep(vorm, o, m) {
+  const onder = 18, bb = o.b * 2 * m, hh = (o.h + onder) * m, D = DIEPTE;
+  const [k, d] = kladje(bb, hh); d.scale(m, m); d.lineJoin = d.lineCap = "round"; vorm(d, o.b, o.h);
+  // Het silhouet: dezelfde vorm in een kleur, voor de schaduw en om het licht binnen de lijnen te houden
+  const [s, e] = kladje(bb, hh); e.drawImage(k, 0, 0); e.globalCompositeOperation = "source-in"; e.fillStyle = "#26183a"; e.fillRect(0, 0, bb, hh);
+  if (o.goud) {                                    // verguld: de kleuren worden goud, licht en donker blijven staan
+    d.globalCompositeOperation = "color"; d.globalAlpha = .72; d.fillStyle = "#e8a912"; d.fillRect(0, 0, bb, hh);
+    d.globalCompositeOperation = "soft-light"; d.globalAlpha = .55; d.fillStyle = "#ffe27a"; d.fillRect(0, 0, bb, hh);
+    d.globalAlpha = 1; d.globalCompositeOperation = "destination-in"; d.setTransform(1, 0, 0, 1, 0, 0); d.drawImage(s, 0, 0); d.scale(m, m);
+  }
+  // Het licht komt van links: links licht, rechts donker, en onderaan een tikje donkerder
+  const r = o.rond || 14, g = d.createLinearGradient(o.b - r, 0, o.b + r, 0), v = d.createLinearGradient(0, o.h - 16, 0, o.h + 6);
+  for (const [q, a] of [[0, D.licht], [.3, D.licht / 3], [.52, 0]]) g.addColorStop(q, `rgba(255,240,190,${a})`);
+  for (const [q, a] of [[.53, 0], [.6, D.donker * .6], [1, D.donker]]) g.addColorStop(q, `rgba(38,24,52,${a})`);
+  v.addColorStop(0, "rgba(38,24,52,0)"); v.addColorStop(1, `rgba(38,24,52,${D.donker * .6})`);
+  d.globalCompositeOperation = "source-atop"; d.fillStyle = g; d.fillRect(0, 0, o.b * 2, o.h + 3); d.fillStyle = v; d.fillRect(0, o.h - 16, o.b * 2, onder + 16); d.globalCompositeOperation = "source-over";
+  if (o.goud) kroontjeOpSokkel(d, o.b, o.h + 5);
+  // De schaduw: het silhouet, plat op de grond gelegd, naar rechts achter
+  const extra = o.plat ? 0 : o.h * D.schaduwLang, [u, f] = kladje(bb + extra * m, hh);
+  if (!o.plat) { f.save(); f.scale(m, m); f.globalAlpha = D.schaduw; f.translate(o.b, o.h + 2); f.transform(1, 0, -D.schaduwLang, D.schaduwPlat, 0, 0); f.drawImage(s, -o.b, -o.h, bb / m, hh / m); f.restore(); }
+  f.drawImage(k, 0, 0);
+  // Knip de lege randen eraf: een kleiner plaatje is minder werk
+  const w = u.width, h = u.height, a = f.getImageData(0, 0, w, h).data; let x1 = w, x2 = 0, y1 = h, y2 = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (a[(y * w + x) * 4 + 3] > 6) { if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y; }
+  const t = document.createElement("canvas"); t.width = Math.max(1, x2 - x1 + 1); t.height = Math.max(1, y2 - y1 + 1); t.getContext("2d").drawImage(u, -x1, -y1);
+  diepVol += t.width * t.height;
+  return { k: t, links: o.b - x1 / m, boven: o.h - y1 / m };
+}
+// Het kroontje op de voet van een gouden toren, zodat je hem ook zonder kleur herkent (1.5.3, D12)
+function kroontjeOpSokkel(c, x, y) {
+  vorm(c, [[x - 10, y + 5], [x - 12, y - 7], [x - 5.5, y - 2], [x, y - 10], [x + 5.5, y - 2], [x + 12, y - 7], [x + 10, y + 5]], "#ffd23f", 1.8);
+  for (const [a, b] of [[-12, -7], [0, -10], [12, -7]]) rond(c, x + a, y + b, 1.9, "#fff3c4", 1.1);
+  rond(c, x, y + 1, 2, KLEUR.rood, 1);
 }
 
 // Vier stadia van schade aan de poort (V9): 0 = heel, 3 = bijna kapot
@@ -2025,7 +2126,7 @@ const UITERLIJK = {
     },
     boven(c) {
     for (const [x, y] of [[18,30],[345,30],[14,236],[346,168],[345,330],[306,320],[24,372],[20,470],[52,500],[336,492],[140,120],[-30,130],[-40,330],[395,120],[400,400],[-70,450],[440,260]]) {
-      blok(c, x - 2, y, 4, 10, KLEUR.hout, 1.2); rond(c, x, y - 6, 11, "#4f7d3a"); lijn(c, [[x - 5, y - 9], [x - 2, y - 12]], "#7fa650", 2);
+      metDiepte(c, "boompje", x, y + 10, (c, x, y) => { blok(c, x - 2, y - 10, 4, 10, KLEUR.hout, 1.2); rond(c, x, y - 16, 11, "#4f7d3a"); lijn(c, [[x - 5, y - 19], [x - 2, y - 22]], "#7fa650", 2); }, { b: 18, h: 32, rond: 13 });
     }
     tekenMolen(c, 34, 196);
     },
@@ -2084,41 +2185,53 @@ Object.assign(UITERLIJK, { mountainPass: {
   },
 } });
 // Een bergtop met sneeuw
-function tekenTop(c, x, y, m = 1) {
+function tekenTop(c, x, y, m = 1) { metDiepte(c, "top" + m, x, y + 26 * m, (c, x, y) => topVorm(c, x, y - 26 * m, m), { b: 44 * m, h: 62 * m, rond: 60 * m }); }
+function topVorm(c, x, y, m) {
   vorm(c, [[x - 34 * m, y + 26 * m], [x - 8 * m, y - 30 * m], [x + 4 * m, y - 16 * m], [x + 12 * m, y - 24 * m], [x + 36 * m, y + 26 * m]], "#8f8a86", 1.7);
   vorm(c, [[x - 8 * m, y - 30 * m], [x + 4 * m, y - 16 * m], [x + 12 * m, y + 26 * m], [x - 2 * m, y + 26 * m]], "#77726f", 0);
   vorm(c, [[x - 19 * m, y - 6 * m], [x - 8 * m, y - 30 * m], [x + 1 * m, y - 19 * m], [x - 3 * m, y - 9 * m], [x - 9 * m, y - 14 * m], [x - 13 * m, y - 5 * m]], "#fff", 1.2);
 }
 // Een bouwplek die nog in de rots zit, met een houweel erbij (1.5, M2)
 function tekenRots(c, x, y, betaalbaar, klok) {
+  metDiepte(c, "rots", x, y + 9, (c, x, y) => rotsVorm(c, x, y - 9), { b: 36, h: 46, rond: 27 });
+  const w = betaalbaar ? Math.sin(klok * 3 + x) * 1.5 : 0; c.save(); c.translate(x - 4, y - 4 + w); if (!betaalbaar) c.globalAlpha = .6; c.scale(.62, .62); tekenHouweel(c, 0, 0); c.restore();
+}
+function rotsVorm(c, x, y) {
   ovaal(c, x, y + 8, 28, 9, "rgba(30,24,16,.3)", 0);
   vorm(c, [[x - 25, y + 9], [x - 22, y - 10], [x - 10, y - 25], [x + 4, y - 20], [x + 15, y - 27], [x + 24, y - 6], [x + 26, y + 9]], "#a8a196", 1.8);
   vorm(c, [[x + 4, y - 20], [x + 15, y - 27], [x + 24, y - 6], [x + 26, y + 9], [x + 8, y + 9], [x + 10, y - 6]], "#8a8379", 0);
   vorm(c, [[x - 19, y - 14], [x - 10, y - 25], [x + 4, y - 20], [x + 15, y - 27], [x + 18, y - 20], [x + 8, y - 16], [x - 3, y - 14], [x - 11, y - 17]], "#fff", 1.1);
   lijn(c, [[x - 12, y + 6], [x - 7, y - 3], [x - 12, y - 9]], KLEUR.inkt, 1.4);
-  const w = betaalbaar ? Math.sin(klok * 3 + x) * 1.5 : 0; c.save(); c.translate(x - 4, y - 4 + w); if (!betaalbaar) c.globalAlpha = .6; c.scale(.62, .62); tekenHouweel(c, 0, 0); c.restore();
 }
 function tekenHouweel(c, x, y) { c.save(); c.translate(x, y); c.rotate(.6); stok(c, [[0, 21], [0, -15]], KLEUR.houtLicht, 4); for (const [k, d] of [[KLEUR.inkt, 8], [KLEUR.steen, 4.6]]) { c.beginPath(); c.moveTo(-19, -8); c.quadraticCurveTo(0, -24, 19, -8); c.strokeStyle = k; c.lineWidth = d; c.stroke(); } c.restore(); }
-function tekenKrat(c, x, y, m = 1) { blok(c, x - 8 * m, y - 14 * m, 16 * m, 15 * m, KLEUR.houtLicht, 1.4); lijn(c, [[x - 7 * m, y - 13 * m], [x + 7 * m, y]], KLEUR.hout, 1.6); lijn(c, [[x + 7 * m, y - 13 * m], [x - 7 * m, y]], KLEUR.hout, 1.6); }
-function tekenVat(c, x, y) { vorm(c, [[x - 5, y], [x - 6.5, y - 7], [x - 5, y - 14], [x + 5, y - 14], [x + 6.5, y - 7], [x + 5, y]], KLEUR.hout, 1.4); for (const h of [4, 10]) lijn(c, [[x - 6, y - h], [x + 6, y - h]], KLEUR.steenDonker, 1.6); ovaal(c, x, y - 14, 5, 2, KLEUR.houtLicht, 1.1); }
-function tekenHuisje(c, x, y) { blok(c, x - 14, y - 18, 28, 22, "#e6d3a8", 1.5); for (const k of [-6, 6]) lijn(c, [[x + k, y - 17], [x + k, y + 3]], KLEUR.hout, 2); vorm(c, [[x - 18, y - 17], [x, y - 34], [x + 18, y - 17]], "#9c4a35", 1.5); blok(c, x - 3, y - 8, 6, 12, KLEUR.hout, 1.2); }
-function tekenBoot(c, m) {
+function tekenKrat(c, x, y, m = 1) { metDiepte(c, "krat" + m, x, y, (c, x, y) => kratVorm(c, x, y, m), { b: 14, h: 18, rond: 9 * m }); }
+function kratVorm(c, x, y, m) { blok(c, x - 8 * m, y - 14 * m, 16 * m, 15 * m, KLEUR.houtLicht, 1.4); lijn(c, [[x - 7 * m, y - 13 * m], [x + 7 * m, y]], KLEUR.hout, 1.6); lijn(c, [[x + 7 * m, y - 13 * m], [x - 7 * m, y]], KLEUR.hout, 1.6); }
+function tekenVat(c, x, y) { metDiepte(c, "vat", x, y, vatVorm, { b: 12, h: 20, rond: 7 }); }
+function vatVorm(c, x, y) { vorm(c, [[x - 5, y], [x - 6.5, y - 7], [x - 5, y - 14], [x + 5, y - 14], [x + 6.5, y - 7], [x + 5, y]], KLEUR.hout, 1.4); for (const h of [4, 10]) lijn(c, [[x - 6, y - h], [x + 6, y - h]], KLEUR.steenDonker, 1.6); ovaal(c, x, y - 14, 5, 2, KLEUR.houtLicht, 1.1); }
+function tekenHuisje(c, x, y) { metDiepte(c, "huisje", x, y, huisjeVorm, { b: 24, h: 40, rond: 18 }); }
+function huisjeVorm(c, x, y) { blok(c, x - 14, y - 18, 28, 22, "#e6d3a8", 1.5); for (const k of [-6, 6]) lijn(c, [[x + k, y - 17], [x + k, y + 3]], KLEUR.hout, 2); vorm(c, [[x - 18, y - 17], [x, y - 34], [x + 18, y - 17]], "#9c4a35", 1.5); blok(c, x - 3, y - 8, 6, 12, KLEUR.hout, 1.2); }
+function tekenBoot(c, m) { metDiepte(c, "boot" + m, 0, 0, (c, x, y) => { c.save(); c.translate(x, y); bootVorm(c, m); c.restore(); }, { b: 34 * m, h: 66 * m, rond: 30 * m, plat: true }); }
+function bootVorm(c, m) {
   c.save(); c.scale(m, m); lijn(c, [[0, -8], [0, -58]], KLEUR.inkt, 4); lijn(c, [[0, -8], [0, -57]], KLEUR.hout, 2);
   vorm(c, [[2, -55], [20, -36], [18, -16], [2, -14]], "#f4eee0", 1.5); vorm(c, [[-2, -48], [-15, -18], [-2, -14]], KLEUR.rood, 1.5);
   vorm(c, [[-25, -11], [27, -11], [18, 4], [-17, 4]], KLEUR.hout, 1.7); lijn(c, [[-21, -5], [22, -5]], KLEUR.houtLicht, 2); lijn(c, [[-24, 7], [-14, 9], [16, 9], [27, 7]], "#d8ecf2", 1.8); c.restore();
 }
 // Een vervallen loods op een bouwplek, met een hamer erbij, en de vloer als hij is opgeknapt (1.4, H2)
 function tekenLoods(c, x, y, betaalbaar, klok) {
+  metDiepte(c, "loods", x, y + 7, (c, x, y) => loodsVorm(c, x, y - 7), { b: 38, h: 48, rond: 28 });
+  const w = betaalbaar ? Math.sin(klok * 3 + x) * 1.5 : 0; c.save(); c.translate(x + 20, y - 16 + w); c.rotate(.6); if (!betaalbaar) c.globalAlpha = .6; stok(c, [[0, 14], [0, -4]], KLEUR.houtLicht, 2.6); blok(c, -8, -11, 16, 8, KLEUR.steenDonker, 1.5); c.restore();
+}
+function loodsVorm(c, x, y) {
   ovaal(c, x, y + 8, 30, 9, "rgba(30,24,16,.3)", 0); blok(c, x - 22, y - 16, 44, 23, KLEUR.houtLicht, 1.7);
   for (const k of [-14, -5, 5, 14]) lijn(c, [[x + k, y - 15], [x + k, y + 6]], KLEUR.hout, 1.4);
   vorm(c, [[x - 27, y - 14], [x - 15, y - 32], [x - 4, y - 32], [x, y - 24], [x + 7, y - 32], [x + 17, y - 31], [x + 27, y - 13], [x + 12, y - 16], [x + 5, y - 13], [x - 6, y - 17]], "#8a4a38", 1.7);      // een dak met een gat
   vorm(c, [[x - 6, y + 7], [x - 6, y - 7], [x + 6, y - 7], [x + 6, y + 7]], KLEUR.inkt, 0); lijn(c, [[x - 9, y - 6], [x + 9, y + 4]], KLEUR.houtLicht, 3); lijn(c, [[x - 9, y + 4], [x + 9, y - 5]], KLEUR.houtLicht, 3);
-  const w = betaalbaar ? Math.sin(klok * 3 + x) * 1.5 : 0; c.save(); c.translate(x + 20, y - 16 + w); c.rotate(.6); if (!betaalbaar) c.globalAlpha = .6; stok(c, [[0, 14], [0, -4]], KLEUR.houtLicht, 2.6); blok(c, -8, -11, 16, 8, KLEUR.steenDonker, 1.5); c.restore();
 }
 function tekenVloer(c, x, y) { blok(c, x - 26, y - 14, 52, 32, KLEUR.houtLicht, 1.7); for (const k of [-6, 2, 10]) lijn(c, [[x - 25, y + k], [x + 25, y + k]], KLEUR.hout, 1.3); for (const [a, b] of [[-22, -11], [22, -11], [-22, 14], [22, 14]]) rond(c, x + a, y + b, 1.8, KLEUR.goud, 1); }
 function tekenHamer(c, x, y) { c.save(); c.translate(x, y); c.rotate(.5); stok(c, [[0, 20], [0, -10]], KLEUR.houtLicht, 4); blok(c, -13, -22, 26, 13, KLEUR.steenDonker, 1.8); c.restore(); }
 
-function tekenDen(c, x, y, m = 1) {
+function tekenDen(c, x, y, m = 1) { metDiepte(c, "den" + m, x, y, (c, x, y) => denVorm(c, x, y, m), { b: 24 * m, h: 50 * m, rond: 13 * m }); }
+function denVorm(c, x, y, m) {
   ovaal(c, x, y + 1, 11 * m, 4 * m, "rgba(30,24,16,.3)", 0); blok(c, x - 2 * m, y - 6 * m, 4 * m, 7 * m, KLEUR.hout, 1.1);
   for (const [h, b] of [[5, 13], [15, 10.5], [25, 7.5]]) vorm(c, [[x - b * m, y - h * m], [x, y - (h + 16) * m], [x + b * m, y - h * m]], "#2f5a3a", 1.4);
   lijn(c, [[x - 4 * m, y - 27 * m], [x - 1 * m, y - 33 * m]], "#5f8f5e", 1.8 * m);
@@ -2127,7 +2240,8 @@ function tekenPaddenstoel(c, x, y) {
   for (const [a, b, m] of [[0, 0, 1], [9, 3, .7]]) { blok(c, x + a - 2 * m, y + b - 6 * m, 4 * m, 7 * m, "#fff6dc", 1); c.beginPath(); c.arc(x + a, y + b - 6 * m, 6 * m, Math.PI, 0); c.closePath(); c.fillStyle = KLEUR.rood; c.fill(); c.lineWidth = 1.2; c.strokeStyle = KLEUR.inkt; c.stroke(); rond(c, x + a - 2 * m, y + b - 9 * m, 1.1 * m, "#fff", 0); rond(c, x + a + 2.5 * m, y + b - 8 * m, .9 * m, "#fff", 0); }
 }
 // De enorme oude eik op de open plek (W1)
-function tekenEik(c, x, y) {
+function tekenEik(c, x, y) { metDiepte(c, "eik", x, y, eikVorm, { b: 46, h: 80, rond: 40 }); }
+function eikVorm(c, x, y) {
   ovaal(c, x, y + 2, 34, 11, "rgba(30,24,16,.3)", 0);
   vorm(c, [[x - 13, y + 4], [x - 7, y - 10], [x - 8, y - 30], [x + 8, y - 30], [x + 7, y - 10], [x + 14, y + 4], [x + 4, y], [x - 3, y + 5]], KLEUR.hout, 1.8);
   const kruin = [[-22, -36, 14], [22, -36, 14], [-14, -52, 14], [14, -53, 14], [0, -40, 17], [0, -62, 11]];
@@ -2145,29 +2259,67 @@ function tekenHakboom(c, x, y, betaalbaar, klok) {
 
 function tekenBijl(c, x, y) { c.save(); c.translate(x, y); c.rotate(.5); stok(c, [[0, 20], [0, -17]], KLEUR.houtLicht, 4); vorm(c, [[-3, -18], [5, -18], [19, -23], [17, -5], [5, -8], [-3, -8]], KLEUR.steen, 1.8); c.restore(); }
 
+// Een verloop van boven (y1) naar onder (y2) over de hele breedte. stops = [waar, kleur, hoe sterk]
+function verloop(c, y1, y2, stops, sterk = 1) {
+  const g = c.createLinearGradient(0, y1, 0, y2); for (const [p, kleur, a] of stops) g.addColorStop(p, `rgba(${kleur},${Math.min(1, a * sterk)})`);
+  c.fillStyle = g; c.fillRect(-700, y1 < 0 ? -400 : y1, 1800, y1 < 0 ? y2 + 500 : y2 - y1);
+}
+// Glooiend gras (1.5.3, L4): lichte ruggen die naar beneden toe wegvallen. Alleen verf, het doet niets in het spel
+function tekenGlooiing(c, sterk) {
+  if (!sterk) return;
+  c.save(); c.globalAlpha = Math.min(1, sterk);
+  for (let i = 0; i < 30; i++) {
+    const x = (i * 151.3) % 640 - 140, y = i * 21 - 40, b = 60 + (i * 29) % 60, h = 16 + (i * 13) % 14;
+    const rug = (y, kleur, stops) => {
+      const g = c.createLinearGradient(0, y, 0, y + h); for (const [p, a] of stops) g.addColorStop(p, `rgba(${kleur},${a})`);
+      c.beginPath(); c.moveTo(x - b, y + h); c.bezierCurveTo(x - b * .5, y + h * .2, x - b * .3, y, x, y); c.bezierCurveTo(x + b * .35, y, x + b * .5, y + h * .5, x + b, y + h); c.fillStyle = g; c.fill();
+    };
+    rug(y - 7, "24,40,40", [[0, 0], [.45, .2], [1, 0]]); rug(y, "255,246,170", [[0, .34], [1, 0]]);
+  }
+  c.restore();
+}
+// De weg. Met DIEPTE.weg ligt hij lager dan het gras, met een donkere wal bovenaan en karrensporen (1.5.3, L3)
+function tekenWeg(c) {
+  const alle = (c, kleur, dikte, dx = 0, dy = 0) => { c.save(); c.translate(dx, dy); for (const r in ROUTES) lijn(c, ROUTES[r].punten, kleur, dikte); c.restore(); };
+  if (DIEPTE.weg) alle(c, "rgba(255,248,215,.55)", 38, 1.5, 3);      // de lichte rand van het gras eronder
+  alle(c, KLEUR.inkt, 37);
+  if (!DIEPTE.weg) return alle(c, KLEUR.weg, 33);
+  const k = document.createElement("canvas"); k.width = grond.width; k.height = grond.height;      // apart, zodat alles binnen de weg blijft
+  const d = k.getContext("2d"); kaartmaat(d); alle(d, KLEUR.weg, 33); d.globalCompositeOperation = "source-atop";
+  alle(d, "#a87f4c", 40); alle(d, "#c9a56c", 31, 2.5, 5); alle(d, KLEUR.weg, 28, 3, 6.5);                       // de wal
+  alle(d, "rgba(150,108,60,.55)", 15, 1.5, 3); alle(d, KLEUR.weg, 11.5, 1.5, 3);                              // de karrensporen
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(k, 0, 0); c.restore();
+}
+
 function tekenGrond() {
   const c = grond.getContext("2d");
   const gras = { gras: KLEUR.gras, grasDonker: KLEUR.grasDonker, ...KAART.kleuren };      // elke kaart mag eigen groen hebben (1.2)
   c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = gras.gras; c.fillRect(0, 0, grond.width, grond.height);
   kaartmaat(c);
+  if (!KAART.keien) tekenGlooiing(c, DIEPTE.gras);
   // Graspolletjes en bloemen, altijd op dezelfde plek
   for (let i = 0; i < 260; i++) {
     const x = (i * 137.5) % 900 - 270, y = (i * 89.3) % 740 - 130;
-    if (KAART.keien) { if (i % 2) { c.beginPath(); c.ellipse(x, y, 7 + i % 3, 5, 0, Math.PI * 1.05, Math.PI * 1.9); c.lineWidth = 1.3; c.strokeStyle = gras.grasDonker; c.stroke(); } else ovaal(c, x, y, 6 + i % 4, 4.5, i % 4 ? "#b0ac9e" : "#9d998a", 0); }      // straatstenen (1.4)
+    if (KAART.keien) { if (i % 2) { c.beginPath(); c.ellipse(x, y, 7 + i % 3, 5, 0, Math.PI * 1.05, Math.PI * 1.9); c.lineWidth = 1.3; c.strokeStyle = gras.grasDonker; c.stroke(); }
+      else { ovaal(c, x + 1.5, y + 2.5, 6 + i % 4, 4.5, `rgba(38,24,52,${.35 * DIEPTE.gras})`, 0); ovaal(c, x, y, 6 + i % 4, 4.5, i % 4 ? "#b0ac9e" : "#9d998a", 0); lijn(c, [[x - 4, y - 1.5], [x - 1, y - 3]], `rgba(255,255,255,${.5 * DIEPTE.gras})`, 1.2); } }      // straatstenen (1.4)
     else if (i % 6) lijn(c, [[x - 3, y - 4], [x, y], [x + 1, y - 6]], gras.grasDonker, 1.2);
     else { for (const [a, b] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) rond(c, x + a, y + b, 1.5, i % 12 ? "#fff6dc" : "#d9695f", 0); rond(c, x, y, 1.2, KLEUR.goud, 0); }
   }
   const uiterlijk = UITERLIJK[KAART.id] || {};
   if (uiterlijk.onder) uiterlijk.onder(c);         // wat onder de weg ligt
-  // De weg: eerst een inktrand, dan het zand
-  for (const r in ROUTES) lijn(c, ROUTES[r].punten, KLEUR.inkt, 37);
-  for (const r in ROUTES) lijn(c, ROUTES[r].punten, KLEUR.weg, 33);
+  if (KAART.id === "mountainPass") tekenGlooiing(c, DIEPTE.gras * .6);      // hier ligt de sneeuw over het gras heen, dus nog een keer
+  tekenWeg(c);
   for (const r in ROUTES) for (let a = 20; a < ROUTES[r].lengte; a += 23) { const [x, y] = plekOpWeg(a, r); rond(c, x + Math.sin(a) * 11, y + Math.cos(a * 2) * 4, 1.6, "#b7965c", 0); }
+  if (DIEPTE.kasteel) verloop(c, 496, 548, [[0, "38,24,52", 0], [1, "38,24,52", .42]]);      // de muur staat hoger dan het gras (L5)
+  if (DIEPTE.verte) verloop(c, -60, 560, [[0, "214,226,236", .4], [.28, "214,226,236", .26], [.5, "214,226,236", 0], [.72, "70,34,10", 0], [1, "70,34,10", .22]], DIEPTE.verte);      // ver weg koel en bleek, dichtbij warm (L6)
   if (uiterlijk.boven) uiterlijk.boven(c);         // bomen en andere versiering ernaast
+  if (DIEPTE.verte) verloop(c, -60, 250, [[0, "214,226,236", .26], [1, "214,226,236", 0]], DIEPTE.verte);      // ook verre bomen iets bleker
   for (const naam in KAART.plekken) {             // lege bouwplekken
     const [x, y] = KAART.plekken[naam];
     if (isLoods(naam)) blok(c, x - 25, y - 17, 50, 34, "#8f8a7b", 1.4);      // de vloer van een oude loods
+    ovaal(c, x + 1, y + 4, 21, 14.5, "rgba(38,24,52,.38)", 0);      // een bouwplek is een lage heuvel van zand
     c.setLineDash([4, 4]); ovaal(c, x, y, 20, 14, "#c8b184", 1.8); c.setLineDash([]);
+    c.beginPath(); c.ellipse(x, y, 17, 11, 0, 3.4, 5.2); c.lineWidth = 2; c.strokeStyle = "rgba(255,246,205,.75)"; c.stroke();
   }
   tekenKasteel(c, poortStand());
   tekenRand(c);
@@ -2196,7 +2348,8 @@ function tekenKrul(c, m) {
   c.restore();
 }
 
-function tekenMolen(c, x, y) {
+function tekenMolen(c, x, y) { metDiepte(c, "molen", x, y + 20, (c, x, y) => molenVorm(c, x, y - 20), { b: 22, h: 48, rond: 12 }); }
+function molenVorm(c, x, y) {
   vorm(c, [[x - 11, y + 20], [x - 7, y - 12], [x + 7, y - 12], [x + 11, y + 20]], "#efe3c8");
   vorm(c, [[x - 10, y - 11], [x, y - 24], [x + 10, y - 11]], KLEUR.hout); blok(c, x - 3.5, y + 9, 7, 11, KLEUR.hout, 1.2);
 }
@@ -2205,7 +2358,25 @@ function tekenWieken(c, x, y, klok) {
   rond(c, x, y - 11, 2.5, KLEUR.inkt, 0);
 }
 
+// Het kasteel, en daarover licht en schaduw die binnen de stenen blijven (1.5.3, L5)
 function tekenKasteel(c, stand) {
+  if (!DIEPTE.kasteel) return kasteelVorm(c, stand);
+  const k = document.createElement("canvas"); k.width = grond.width; k.height = grond.height;
+  const d = k.getContext("2d"), top = 552, licht = "rgba(255,246,210,.75)", donker = "rgba(38,24,52,.34)", vlak = (x, y, b, h, kleur) => { d.fillStyle = kleur; d.fillRect(x, y, b, h); };
+  kaartmaat(d); kasteelVorm(d, stand); d.globalCompositeOperation = "source-atop";
+  verloop(d, top, 622, [[0, "38,24,52", 0], [1, "38,24,52", .42]]);
+  vlak(-700, top + .8, 1800, 3.4, licht); vlak(-700, top + 4.2, 1800, 4, donker);                              // de bovenrand van de muur
+  for (let x = -600; x < 960; x += 24) if (Math.abs(x + 8 - 180) >= 58) { vlak(x + 10, top - 8, 4.5, 8, donker); vlak(x + 1, top - 8, 9, 2.6, licht); }      // kantelen
+  for (const x of [128, 204]) {                    // de twee torens zijn rond
+    vlak(x + 1, top - 26, 6, 70, "rgba(255,246,210,.45)"); vlak(x + 17, top - 26, 11, 100, donker); vlak(x - 2, top - 25, 32, 3.6, donker);
+    for (let q = 0; q < 3; q++) vlak(x + 4 + q * 11.5, top - 34, 3, 8, donker);
+  }
+  vorm(d, [[232, top + 2], [262, top + 30], [262, top + 90], [232, top + 90]], donker, 0);                    // schaduw van de toren op de muur
+  d.globalCompositeOperation = "source-over";      // de poort ligt diep in de boog
+  d.beginPath(); d.arc(180, 566, 23, Math.PI, 0); d.lineTo(203, 620); d.lineTo(196, 620); d.lineTo(196, 570); d.arc(182, 572, 15, 0, Math.PI, true); d.lineTo(167, 620); d.lineTo(157, 620); d.closePath(); d.fillStyle = "rgba(20,12,24,.55)"; d.fill();
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(k, 0, 0); c.restore();
+}
+function kasteelVorm(c, stand) {
   const top = 552;
   for (let x = -600; x < 960; x += 24) {           // kantelen; bij schade vallen er gaten
     const midden = Math.abs(x + 8 - 180);
@@ -2318,7 +2489,7 @@ function tekenCauldron(c, x, y, stap = 0, top = null, knal = 0) {
   if (stap) { for (const k of [-1, 1]) stok(c, [[x + k * 18, v + 4], [x + k * 14, v - 32 * m]], KLEUR.houtLicht, 2.2); stok(c, [[x - 15, v - 32 * m], [x + 15, v - 32 * m]], KLEUR.houtLicht, 2.2); lijn(c, [[x - 11, v - 19 * m], [x, v - 32 * m], [x + 11, v - 19 * m]], KLEUR.inkt, 1.4); }
   c.beginPath(); c.arc(x, v - 15 * m, 13 * m, -.15, Math.PI + .15); c.closePath(); c.fillStyle = "#4a4550"; c.fill(); c.lineWidth = 1.8; c.strokeStyle = KLEUR.inkt; c.stroke();
   lijn(c, [[x - 8 * m, v - 9 * m], [x - 4 * m, v - 5 * m]], "#8d8794", 2.2);
-  const prut = top === "quicklime" ? "#f7f4ea" : top === "pitch" ? KLEUR.teer : "#d88a2b", b = Math.sin(performance.now() / 160 + x) * 1.2;
+  const prut = top === "quicklime" ? "#f7f4ea" : top === "pitch" ? KLEUR.teer : "#d88a2b", b = Math.sin(nuMs() / 160 + x) * 1.2;
   ovaal(c, x, v - 17 * m, 14 * m, 4.5 * m, prut); rond(c, x - 4, v - 18 * m - b, 2.4, prut, 1.1); rond(c, x + 5, v - 18 * m + b, 3, prut, 1.1);
   if (top === "pitch") { vlam(c, x - 5, v - 18 * m, 10); vlam(c, x + 5, v - 17 * m, 12); }
   if (top === "quicklime") for (const [p, q] of [[-9, -8], [0, -14], [9, -8]]) rond(c, x + p, v - 18 * m + q + b, 5, "#f7f4ea", 1.2);
@@ -2362,7 +2533,7 @@ function tekenTarMaker(c, x, y, stap = 0, top = null, knal = 0) {
 
 // De Wizard (1.2): een paarse punttoren met een zwevende bol
 function tekenWizard(c, x, y, stap = 0, top = null, knal = 0) {
-  const v = sokkel(c, x, y, 15, stap, top), h = 22 + stap * 5, b = 9 + stap, paars = top === "sheepCharmer" ? "#3f8f7a" : "#6b46a8", t = performance.now() / 500 + x;
+  const v = sokkel(c, x, y, 15, stap, top), h = 22 + stap * 5, b = 9 + stap, paars = top === "sheepCharmer" ? "#3f8f7a" : "#6b46a8", t = nuMs() / 500 + x;
   vorm(c, [[x - b - 2, v], [x - b, v - h], [x + b, v - h], [x + b + 2, v]], "#d9d3e6");
   for (const [p, q] of [[-5, 6], [2, 12], [-6, 17]]) lijn(c, [[x + p, v - q], [x + p + 5, v - q]], "#a79fbd", 1.4);
   c.beginPath(); c.arc(x, v - h + 9, 3.6, 0, 7); c.fillStyle = knal > 0 ? "#fff6dc" : "#ffd766"; c.fill(); c.lineWidth = 1.4; c.strokeStyle = KLEUR.inkt; c.stroke();
@@ -2408,6 +2579,18 @@ function tekenBellTower(c, x, y, stap = 0, top = null, knal = 0) {
 }
 
 const TEKENTOREN = { bellTower: tekenBellTower, ballista: tekenBallista, wizard: tekenWizard, archer: tekenArcher, barracks: tekenBarracks, market: tekenMarket, cauldron: tekenCauldron, trebuchet: tekenTrebuchet, tarMaker: tekenTarMaker };
+
+// Torens waarin iets beweegt (vlammen, bubbels, een zwevende bol): zo lang duurt een rondje in milliseconden, en zoveel plaatjes heeft het (1.5.3)
+const TORENLUS = { cauldron: [1005.3, 10], fire: [502.7, 6], black: [502.7, 6], wizard: [3141.6, 16], stormCaller: [3141.6, 32] };
+// Zet een gebouwde toren op de kaart. Elke stand wordt een keer getekend en daarna als plaatje hergebruikt
+function zetToren(c, t, x, y) {
+  const lus = TORENLUS[t.top] || TORENLUS[t.soort], i = lus ? Math.floor((performance.now() / lus[0] + x * .137) % 1 * lus[1]) : 0;
+  const knal = !(t.knal > 0) || ["archer", "barracks", "market"].includes(t.soort) ? 0 : t.soort === "ballista" ? .1 : Math.ceil(t.knal * 20) / 20;
+  const hoek = t.soort === "ballista" ? Math.round((t.hoek ?? -.55) * 12) / 12 : undefined;      // de Ballista draait mee in kleine stapjes
+  metDiepte(c, [t.soort, t.stap, t.top, t.goud ? "goud" : "", i, knal, hoek].join("/"), x, y, (c, x, y) => {
+    bakTijd = lus ? i / lus[1] * lus[0] : null; TEKENTOREN[t.soort](c, x, y, t.stap, t.top, knal, hoek); bakTijd = null;
+  }, { b: 48, h: 92, rond: t.soort === "trebuchet" || t.soort === "ballista" ? 24 : 20, goud: t.goud, scherp: true });
+}
 
 /* ====================================================================
    HOOFDSTUK 10   TEKENEN: VIJANDEN EN SOLDATEN
@@ -2609,19 +2792,25 @@ function tekenSoldaat(c, s) {
   // zwaai loopt van 0 naar 1 en terug. Tijdens een klap stapt hij ook even naar voren, en onderweg bewegen zijn benen (1.1, Q8)
   const zwaai = s.slaat > 0 ? Math.sin(Math.min(1, s.slaat / SLAGTIJD) * Math.PI) : 0;
   const pas = s.loopt ? Math.sin(klokNu * 16 + s.id) * 4 : 0;
-  const x = s.x + zwaai * 4, y = s.y - (s.loopt ? Math.abs(pas) * .5 : 0), uit = zwaai * 7;
-  if (s.soort === "farmer") {                      // boer met strohoed en hooivork
+  // Ook soldaten zijn plaatjes met licht en schaduw; elke stap en elke zwaai een eigen (1.5.3)
+  const p = Math.round(pas), z = Math.round(zwaai * 5) / 5, tegen = !!s.tegen;
+  if (c === pen) return metDiepte(c, ["soldaat", s.soort, p, z, tegen, !!s.lucht].join("/"), s.x, s.y, (c, x, y) => soldaatVorm(c, x, y, s.soort, p, z, tegen), { b: 34, h: 46, rond: 14, plat: s.lucht });
+  soldaatVorm(c, s.x, s.y, s.soort, pas, zwaai, tegen);
+}
+function soldaatVorm(c, x, y, soort, pas, zwaai, tegen) {
+  x += zwaai * 4; y -= Math.abs(pas) * .5; const uit = zwaai * 7;
+  if (soort === "farmer") {                      // boer met strohoed en hooivork
     benen(c, x, y, pas); blok(c, x - 5, y - 18, 10, 11, "#6f8fc4", 1.4); rond(c, x, y - 21.5, 4.6, KLEUR.huid, 1.3); ovaal(c, x, y - 24, 8, 2.4, "#e7c766", 1.2); helm(c, x, y - 25, 4, "#e7c766");
     stok(c, [[x + 8 + uit, y - 2], [x + 8 + uit, y - 26]], KLEUR.houtLicht, 1.2); lijn(c, [[x + 5 + uit, y - 32], [x + 5 + uit, y - 27], [x + 11 + uit, y - 27], [x + 11 + uit, y - 32]], KLEUR.inkt, 1.6); return;
   }
-  if (s.soort === "dwarves") {                     // dwerg: klein, breed, grote baard, hamer
+  if (soort === "dwarves") {                     // dwerg: klein, breed, grote baard, hamer
     benen(c, x, y, pas, 3.5); blok(c, x - 7, y - 15, 14, 10, KLEUR.blauw, 1.4); rond(c, x, y - 17, 5, KLEUR.huid, 1.3); vorm(c, [[x - 6, y - 17], [x + 6, y - 17], [x + 3, y - 7], [x, y - 4], [x - 3, y - 7]], "#c4622d", 1.3); helm(c, x, y - 18, 5.6, KLEUR.goud);
-    c.save(); c.translate(x + 8, y - 9); c.rotate(zwaai * 2 - (s.tegen ? .5 : 0)); stok(c, [[0, 2], [0, -13]], KLEUR.houtLicht, 1.8); blok(c, -5, -18, 11, 6.5, KLEUR.steenDonker, 1.4); c.restore(); return;
+    c.save(); c.translate(x + 8, y - 9); c.rotate(zwaai * 2 - (tegen ? .5 : 0)); stok(c, [[0, 2], [0, -13]], KLEUR.houtLicht, 1.8); blok(c, -5, -18, 11, 6.5, KLEUR.steenDonker, 1.4); c.restore(); return;
   }
-  const ridder = s.soort === "knights"; benen(c, x, y, pas, 2.8);
+  const ridder = soort === "knights"; benen(c, x, y, pas, 2.8);
   blok(c, x - 6, y - 19, 12, 12, KLEUR.blauw, 1.4); rond(c, x, y - 22.5, 4.8, ridder ? "#d5d8dd" : KLEUR.huid, 1.3); helm(c, x, y - 23.5, 5.4, ridder ? KLEUR.goud : "#b9bcc2");
   if (ridder) { blok(c, x - 3, y - 24, 6, 1.8, KLEUR.inkt, 0); vorm(c, [[x, y - 28], [x - 6, y - 35], [x + 3, y - 33]], KLEUR.blauw, 1.1); }
-  c.save(); c.translate(x + 7, y - 12); c.rotate(zwaai * 2.2 + (s.tegen ? -.5 : .2)); stok(c, [[0, 0], [0, -16]], "#e8e6df", 1.8); lijn(c, [[-3, 0], [3, 0]], KLEUR.inkt, 2.2); c.restore();
+  c.save(); c.translate(x + 7, y - 12); c.rotate(zwaai * 2.2 + (tegen ? -.5 : .2)); stok(c, [[0, 0], [0, -16]], "#e8e6df", 1.8); lijn(c, [[-3, 0], [3, 0]], KLEUR.inkt, 2.2); c.restore();
   vorm(c, [[x - 11, y - 18], [x - 3, y - 18], [x - 3, y - 11], [x - 7, y - 6], [x - 11, y - 11]], ridder ? KLEUR.goud : KLEUR.perkament, 1.3); lijn(c, [[x - 7, y - 16], [x - 7, y - 9]], KLEUR.blauw, 1.8);
 }
 
@@ -2653,18 +2842,14 @@ function hamerOp(plek) { const [x, y] = KAART.plekken[plek]; erbij({ soort: "ham
 // Vijanden die met velen tegelijk komen, worden een keer getekend en daarna als plaatje hergebruikt (1.3). Dat scheelt veel rekenwerk per beeldje.
 // Het getal is hoe snel vleugel of vlag beweegt; 0 = beweegt alleen met zijn benen.
 const PLAATJES = { footman: 0, runner: 0, rat: 0, thief: 0, knight: 0, monk: 0, raven: 70, banner: 170, horseman: 0, crossbow: 0, seagull: 80, shieldBearer: 0, eagle: 110 };
-let plaatBak = {}, plaatMaat = 0;
-function tekenVlug(c, soort, x, y, pas) {
-  const tempo = PLAATJES[soort], m = scherpte * schaal;
-  if (tempo === undefined || c !== pen) return TEKENVIJAND[soort](c, x, y, pas);
-  if (plaatMaat !== m) { plaatMaat = m; plaatBak = {}; }                       // ander schermformaat: opnieuw tekenen
-  const p = VIJANDEN[soort].vliegt ? 0 : Math.round(pas), f = tempo ? Math.floor((performance.now() / tempo + x * .1) / (Math.PI / 4)) & 7 : 0, naam = soort + p + "/" + f;
-  let k = plaatBak[naam];
-  if (!k) {
-    k = plaatBak[naam] = document.createElement("canvas"); k.width = Math.ceil(66 * m); k.height = Math.ceil(66 * m);
-    const d = k.getContext("2d"); d.scale(m, m); d.lineJoin = d.lineCap = "round"; fase = f * Math.PI / 4; TEKENVIJAND[soort](d, 30, 58, p); fase = null;
-  }
-  c.drawImage(k, x - 30, y - 58, k.width / m, k.height / m);
+// Sinds 1.5.3 geldt dat ook voor de grote vijanden, en krijgt iedereen licht en een schaduw (L1, L2).
+// lucht = true: hij springt of vliegt, dus geen schaduw aan zijn voeten
+const BREED = { ram: 30, siegeTower: 22, boar: 30, boarChief: 30, giantRat: 34, crab: 36, blackKnight: 22, rivalKnight: 22, grudgeKnight: 22, chief: 26, oldGoat: 34, horseman: 24, banner: 24, eagle: 28 };      // halve breedte, voor het licht
+function tekenVlug(c, soort, x, y, pas, lucht) {
+  if (c !== pen) return TEKENVIJAND[soort](c, x, y, pas);
+  const tempo = PLAATJES[soort], klein = tempo !== undefined, vliegt = VIJANDEN[soort].vliegt, houd = houding;
+  const p = vliegt ? 0 : klein ? Math.round(pas) : Math.round(pas * 2) / 2, f = tempo ? Math.floor((performance.now() / tempo + x * .1) / (Math.PI / 4)) & 7 : 0;
+  metDiepte(c, ["vijand", soort, houd, p, f, !!lucht].join("/"), x, y, (c, x, y) => { fase = f * Math.PI / 4; TEKENVIJAND[soort](c, x, y, p); fase = null; }, { b: klein ? 34 : 54, h: klein ? 64 : 96, rond: BREED[soort] || 18, plat: vliegt || lucht });
 }
 
 function tekenVijand(c, v) {
@@ -2672,11 +2857,11 @@ function tekenVijand(c, v) {
   const pas = v.gong > 0 || v.pin > 0 || v.schrik > 0 || v.mikt > 0 || v.dicht > 0 || v.wissel > 0 ? 0 : v.vast ? Math.sin(klokNu * 12 + v.id) * 1.5 : Math.sin(v.afstand * snel + v.id) * 3.5;
   if (v.teer > 0) ovaal(c, v.x, v.y, 10, 4, KLEUR.teer, 0);
   if (v.vlug && !(v.schaap > 0)) for (const h of [9, 15]) lijn(c, [[v.x - 20 - h * .3, v.y - h], [v.x - 12, v.y - h]], "#fff6dc", 1.6);      // streepjes: het vaandel maakt hem snel
-  if (v.schaap > 0) TEKENSCHAAP(c, v.x, v.y, pas);
+  if (v.schaap > 0) { const p = Math.round(pas); metDiepte(c, "schaap/" + p, v.x, v.y, (c, x, y) => TEKENSCHAAP(c, x, y, p), { b: 24, h: 30, rond: 16 }); }
   else {
     const op = v.sprong > 0 ? Math.sin(v.sprong / SPRONGTIJD * Math.PI) * 26 : 0;      // zo hoog springt een Horseman nu (1.4)
     if (op) ovaal(c, v.x, v.y, 13, 4.5, "rgba(30,24,16,.35)", 0);
-    houding = v.dicht > 0 || v.aanloop ? 1 : v.zacht > 0 ? 2 : v.stand || 0; tekenVlug(c, v.soort, v.x, v.y - op, pas); houding = 0;
+    houding = v.dicht > 0 || v.aanloop ? 1 : v.zacht > 0 ? 2 : v.stand || 0; tekenVlug(c, v.soort, v.x, v.y - op, pas, op > 0); houding = 0;
   }
   if (v.plus > 0) { const y = v.y - (BALKHOOGTE[v.soort] || 43) - 9; lijn(c, [[v.x - 5, y], [v.x + 5, y]], KLEUR.inkt, 5); lijn(c, [[v.x, y - 5], [v.x, y + 5]], KLEUR.inkt, 5); lijn(c, [[v.x - 4, y], [v.x + 4, y]], "#6fe08a", 2.8); lijn(c, [[v.x, y - 4], [v.x, y + 4]], "#6fe08a", 2.8); }      // wordt genezen
   if (v.week > 0) rond(c, v.x - 4, v.y - 26, 3, "#f7f4ea", 1);
@@ -2687,7 +2872,7 @@ function tekenVijand(c, v) {
   if (v.schrik > 0) { lijn(c, [[v.x, top - 11], [v.x, top - 4]], KLEUR.inkt, 5.5); lijn(c, [[v.x, top - 11], [v.x, top - 4]], KLEUR.goud, 3); rond(c, v.x, top + 1, 2.2, KLEUR.goud, 1.2); }
   if (v.zacht > 0 || v.wissel > 0) for (const k of [-1, 1]) lijn(c, [[v.x + k * 24, v.y - 40 - Math.sin(klokNu * 9) * 3], [v.x + k * 31, v.y - 48 - Math.sin(klokNu * 9) * 3]], KLEUR.goud, 3);      // let op: nu is het moment (1.4)
   if (v.gong > 0) for (const k of [-1, 1]) { const a = v.x + k * 9, b = top + 1 + Math.sin(klokNu * 10 + k) * 2; lijn(c, [[a + 2.500, b], [a + 2.500, b - 9], [a + 6, b - 7]], KLEUR.inkt, 2); ovaal(c, a, b, 3.4, 2.6, v.hapje ? KLEUR.rood : KLEUR.goud, 1.2); }      // luistert naar de klok (1.5)
-  if (v.draagt > 0) { c.save(); c.translate(v.x, v.y - 2); c.scale(.8, .8); tekenSoldaat(c, { x: 0, y: 0, id: 0, soort: "guard" }); c.restore(); }      // de Eagle heeft iemand beet (1.5)
+  if (v.draagt > 0) { c.save(); c.translate(v.x, v.y - 2); c.scale(.8, .8); tekenSoldaat(c, { x: 0, y: 0, id: 0, soort: "guard", lucht: true }); c.restore(); }      // de Eagle heeft iemand beet (1.5)
   if (v.duizel > 0) for (let i = 0; i < 3; i++) { const a = klokNu * 6 + i * 2.1; tekenSter(c, v.x + Math.cos(a) * 11, top + 5 + Math.sin(a) * 4, 4.5); }
 }
 const BALKHOOGTE = { siegeTower: 92, shieldBearer: 42, eagle: 54, oldGoat: 72, rivalKnight: 80, grudgeKnight: 86, horseman: 52, seagull: 48, crab: 56, blackKnight: 80, rat: 17, giantRat: 48, ram: 48, chief: 70, knight: 47, raven: 48, banner: 58, boar: 46, boarChief: 84 };
@@ -2745,7 +2930,7 @@ function teken(klok) {
   // Bereik van de gekozen plek of toren
   const kies = kringPlek || paneelPlek, t = kies && G.torens[kies];
   if (kies && !mikken) {
-    const p = KAART.plekken[kies], s = t ? (topKeuze === "+" ? waarden({ soort: t.soort, stap: t.stap + 1 }) : topKeuze ? waarden({ soort: t.soort, top: topKeuze }) : waarden(t)) : kringKeuze && kringKeuze !== "hak" && bouwWaarden(kringKeuze, kies);
+    const p = KAART.plekken[kies], s = t ? (topKeuze === "+" ? waarden({ soort: t.soort, stap: t.stap + 1 }) : topKeuze === "goud" ? waarden({ ...t, goud: true }) : topKeuze ? waarden({ soort: t.soort, top: topKeuze }) : waarden(t)) : kringKeuze && kringKeuze !== "hak" && bouwWaarden(kringKeuze, kies);
     if (s && s.bereik) { cirkel(p, s.bereik); if (TORENS[t ? t.soort : kringKeuze].soort !== "markt") tekenRaakt(p, s, klok); if (s.minimum) { pen.setLineDash([5, 5]); pen.beginPath(); pen.arc(p[0], p[1], s.minimum, 0, 7); pen.stroke(); pen.setLineDash([]); } }
     else { pen.beginPath(); pen.ellipse(p[0], p[1], 23, 17, 0, 0, 7); pen.lineWidth = 4; pen.strokeStyle = KLEUR.blauw; pen.stroke(); }
   }
@@ -2763,7 +2948,7 @@ function teken(klok) {
   for (const naam of KAART.bomen || []) if (isBoom(naam)) { const [x, y] = KAART.plekken[naam]; alles.push([y + 6, () => tekenHakboom(pen, x, y, !G.klaar && G.goud >= KAART.hakprijs, klok)]); }
   for (const naam in G.torens) {
     const p = KAART.plekken[naam], t = G.torens[naam]; if (!p) continue;
-    alles.push([p[1] + 4, () => TEKENTOREN[t.soort](pen, p[0], p[1], t.stap, t.top, t.knal || 0, t.hoek)]);
+    alles.push([p[1] + 4, () => zetToren(pen, t, p[0], p[1])]);
     if (t.vlag !== undefined) { const [x, y] = vlagPlek(t.vlag, t.route); alles.push([y, () => tekenVlag(pen, x, y, klok)]); }
   }
   alles.sort((a, b) => a[0] - b[0]); for (const a of alles) a[1]();
@@ -2776,6 +2961,8 @@ function teken(klok) {
 
   // Een toren die net een War Bell heeft gehoord, krijgt gouden pijltjes (1.5)
   for (const naam in G.torens) if (G.torens[naam].haastig > 0 && KAART.plekken[naam]) { const [x, y] = KAART.plekken[naam], w = Math.sin(klok * 12) * 1.5; for (const d of [0, 6]) { const q = [[x + 15, y - 26 - d + w], [x + 20, y - 31 - d + w], [x + 25, y - 26 - d + w]]; lijn(pen, q, KLEUR.inkt, 5); lijn(pen, q, KLEUR.goud, 2.8); } }
+
+  tekenGloed(klok);
 
   // Levensbalkjes, pas na de eerste treffer (U8)
   const balk = (x, y, deel, b, kleur) => { pen.fillStyle = KLEUR.inkt; pen.fillRect(x - b - .8, y - .8, b * 2 + 1.6, 5.6); pen.fillStyle = kleur; pen.fillRect(x - b, y, b * 2 * Math.max(deel, 0), 4); };
@@ -2804,6 +2991,29 @@ function teken(klok) {
     pen.setTransform(scherpte, 0, 0, scherpte, 0, 0); pen.globalAlpha = Math.min(1, G.betaaldag) * (.75 + Math.sin(klok * 7) * .2);
     pen.lineWidth = 12; pen.strokeStyle = KLEUR.goud; pen.strokeRect(10, 10, breed - 20, hoog - 20); pen.lineWidth = 2.5; pen.strokeStyle = KLEUR.inkt; pen.strokeRect(17, 17, breed - 34, hoog - 34); pen.globalAlpha = 1; kaartmaat(pen);
   }
+}
+
+// Vuur geeft een warme gloed (1.5.3, L7): een zacht rond plaatje dat bij de kleuren eronder wordt opgeteld
+let gloedPlaatje = null;
+function tekenGloed(klok) {
+  if (!DIEPTE.gloed) return;
+  if (!gloedPlaatje) {
+    gloedPlaatje = document.createElement("canvas"); gloedPlaatje.width = gloedPlaatje.height = 128;
+    const c = gloedPlaatje.getContext("2d"), g = c.createRadialGradient(64, 64, 2, 64, 64, 64);
+    for (const [p, k] of [[0, "255,190,90,.85"], [.35, "255,140,50,.36"], [1, "255,110,30,0"]]) g.addColorStop(p, "rgba(" + k + ")");
+    c.fillStyle = g; c.fillRect(0, 0, 128, 128);
+  }
+  let over = DIEPTE.gloedMax; const flakker = Math.sin(klok * 9) * 2;
+  const gloei = (x, y, r) => { if (over-- > 0) { r += flakker; pen.drawImage(gloedPlaatje, x - r, y - r * .8, r * 2, r * 1.6); } };
+  pen.globalCompositeOperation = "lighter"; pen.globalAlpha = Math.min(1, DIEPTE.gloed);
+  if (KAART.vuur) gloei(...KAART.vuur, 46);        // het kampvuur van de rovers
+  for (const naam in G.torens) {
+    const t = G.torens[naam], [x, y] = KAART.plekken[naam] || [0, -999];
+    if (t.top === "fire") gloei(x, y - 34, 44); else if (t.top === "black") gloei(x, y - 22, 40); else if (t.soort === "cauldron") gloei(x, y - 2, 34);
+  }
+  for (const f of G.vuren) gloei(f.x, f.y, 40);
+  for (const v of G.vijanden) if (v.brand > 0) gloei(v.x, v.y - 10, v.soort === "rat" ? 20 : 30);
+  pen.globalCompositeOperation = "source-over"; pen.globalAlpha = 1;
 }
 
 // De vlag van een wachthuis: een hoge stok met een wapperend blauw vaandel en een gouden streep (1.1, Q8)
@@ -2868,7 +3078,7 @@ const vijandPlaatje = (soort, maat) => { const m = (PLAATMAAT[soort] || .9) * ma
 
 let pauze = true, dubbel = false;
 let kringPlek = null, kringKeuze = null;   // open bouwplek, en de toren die een keer is aangetikt
-let paneelPlek = null, topKeuze = null;    // gebouwde toren waarvan het paneel open is, en de aangetikte verbetering ("+") of tweesprong
+let paneelPlek = null, topKeuze = null;    // gebouwde toren waarvan het paneel open is, en de aangetikte verbetering ("+"), tweesprong of "goud"
 let mikken = null;                         // wachten op een tik: { kracht: "storm" } of { vlag: "oak" }
 let herautTot = 0, nieuwTot = 0, nieuwRij = [];
 
@@ -2930,7 +3140,7 @@ const DOELUITLEG = { first: "nearest the gate", last: "furthest from the gate", 
 // Het paneel wordt alleen opnieuw getekend als er iets verandert wat je ziet, en nooit terwijl je vinger op het scherm staat.
 // Anders verdwijnt een knop onder je vinger en telt je tik niet (1.2).
 function paneelStand() {
-  const t = G.torens[paneelPlek], s = TORENS[t.soort], v = t.stap < 2 ? [s.stappen[t.stap + 1]] : t.top ? [] : Object.values(s.top);
+  const t = G.torens[paneelPlek], s = TORENS[t.soort], v = t.stap < 2 ? [s.stappen[t.stap + 1]] : t.top ? kanGoud(t) ? [GOUDEN] : [] : Object.values(s.top);
   return [G.golf, verkoopprijs(t), hulpVoor(paneelPlek), ...v.map(v => G.goud >= v.prijs)].join();
 }
 let vinger = 0;                            // tot dit tijdstip kan er nog een tik onderweg zijn
@@ -2971,6 +3181,14 @@ function vulPaneel() {
       }, (gekozen ? "aan" : "hoofd") + (G.goud < v.prijs ? " uit" : "")));
     }
     p.append(rij);
+  } else if (kanGoud(t)) {                         // de gouden toren (1.5.3, D12)
+    const rij = maak("div", "", "rij"), gekozen = topKeuze === "goud";
+    rij.append(maakKnop((gekozen ? "Tap again: " : "Golden tower: ") + GOUDEN.prijs + " gold", verschil(nu, waarden({ ...t, goud: true })), () => {
+      if (topKeuze !== "goud") { topKeuze = "goud"; vulPaneel(); }
+      else if (verbeter(paneelPlek, "goud")) { topKeuze = null; vulPaneel(); }
+      else roep("Not enough gold, my liege.");
+    }, (gekozen ? "aan" : "hoofd") + (G.goud < GOUDEN.prijs ? " uit" : "")));
+    p.append(rij);
   }
   const rij = maak("div", "", "rij");
   if (s.soort === "soldaten") rij.append(maakKnop("Move flag", "", () => { const plek = paneelPlek; sluitAlles(); mikken = { vlag: plek }; }));
@@ -2986,7 +3204,7 @@ function vulPaneel() {
 function regelOver(t, s) {
   const h = hulpVoor(paneelPlek), r = [];
   if (s.schade) r.push("Damage " + Math.round(s.schade * h) + (h > 1 ? " (Armoury)" : ""));
-  if (s.levens) r.push("Health " + s.levens);
+  if (s.levens) r.push("Health " + Math.round(s.levens));
   if (s.goud) r.push("+" + s.goud + " gold per wave");
   if (s.traag) r.push("Slows to " + Math.round(s.traag * 100) + "%");
   if (s.stil) r.push("Holds everyone for " + s.stil + " s, big ones half as long");
@@ -2994,9 +3212,10 @@ function regelOver(t, s) {
   const smid = G.smidse[t.soort]?.n === 3 ? " Forge: " + SMIDSE[t.soort].top[G.smidse[t.soort].top].naam + "." : "";      // welke topstap uit de smidse meedoet (1.3)
   return (t.top ? s.uitleg + " " : "") + r.join(", ") + "." + smid;
 }
+const kort = n => Math.round(n * 10) / 10;          // hooguit een cijfer achter de komma
 function verschil(a, b) {
   const r = [];
-  for (const [k, naam] of [["goud", "Gold"], ["schade", "Damage"], ["levens", "Health"], ["stil", "Holds"], ["bereik", "Range"]]) if (b[k] && a[k] !== b[k]) r.push(naam + " " + a[k] + " → " + b[k]);
+  for (const [k, naam] of [["goud", "Gold"], ["schade", "Damage"], ["levens", "Health"], ["stil", "Holds"], ["bereik", "Range"]]) if (b[k] && a[k] !== b[k]) r.push(naam + " " + kort(a[k]) + " → " + kort(b[k]));
   return r.slice(0, 2).join(", ");
 }
 
@@ -3311,7 +3530,8 @@ function beeld(ms) {
    HOOFDSTUK 15   THE DWARF FORGE   (1.3, W15 en K1 tot K9)
    Het scherm waar je kronen uitgeeft. Wat je kunt kopen en hoe sterk het is,
    staat in hoofdstuk 1 (SMIDSE). Kopen en teruggeven staat in hoofdstuk 3.
-   Eerste tik: uitleg. Tweede tik: kopen, wisselen of teruggeven.
+   Eerste tik: uitleg. Tweede tik: kopen of wisselen.
+   Teruggeven gaat alleen met de knop Take back in de uitleg (1.5.3, D11).
    ==================================================================== */
 
 let smidsKijk = "";                // de stap die een keer is aangetikt, bijvoorbeeld "archer/2/" of "archer/3/sharpTips"
@@ -3343,7 +3563,7 @@ function werkSmidseBij() {
     if (TORENS[rij]) kop.append(plaatje((c, x, y) => TEKENTOREN[rij](c, x, y), 30, rij === "wizard" || rij === "bellTower" ? .46 : .55, 15, 25));
     else kop.append($(rij).querySelector("svg").cloneNode(true));
     kop.append(s.naam); if (dicht) kop.append(maak("small", TORENS[rij].slot + " to unlock")); el.append(kop, vakken);
-    let tekst = "", kop2 = "", beeldje = "";       // de uitleg van de aangetikte stap, met zijn naam en zijn tekening
+    let tekst = "", kop2 = "", beeldje = "", terug = null;       // de uitleg van de aangetikte stap, met zijn naam, zijn tekening en de knop Take back
     const vak = (stap, top, d) => {
       const naam = rij + "/" + stap + "/" + top, heb = stap < 3 ? r.n >= stap : r.top === top, wissel = stap === 3 && r.n === 3 && !heb, prijs = SMIDPRIJS[stap - 1];
       const kan = !dicht && (heb || wissel || (stap === r.n + 1 && over >= prijs)), kijk = smidsKijk === naam;
@@ -3351,13 +3571,17 @@ function werkSmidseBij() {
       k.append(smidsTekening(rij, top || stap)); if (top) k.append(maak("span", d.naam));
       const onder = maak("div", "", "prijs"); if (heb) onder.textContent = "✓"; else if (wissel) onder.textContent = "swap"; else { onder.innerHTML = kroontje; onder.prepend(String(prijs)); }
       k.append(onder); k.dataset.stap = stap; k.dataset.top = top; k.setAttribute("aria-label", s.naam + (top ? ", " + d.naam : ", step " + stap) + (heb ? ", yours" : wissel ? ", swap for free" : ", " + prijs + " crowns"));
-      if (kijk) kop2 = top ? d.naam : s.naam + " " + stap, beeldje = top || stap, tekst = d.uitleg + " " + (dicht ? TORENS[rij].slot + " to unlock this tower." : heb ? "Tap again to take back " + SMIDPRIJS.slice(stap - 1, r.n).reduce((a, q) => a + q, 0) + (stap === 1 && r.n === 1 ? " crown." : " crowns.")
+      if (kijk) kop2 = top ? d.naam : s.naam + " " + stap, beeldje = top || stap, tekst = d.uitleg + " " + (dicht ? TORENS[rij].slot + " to unlock this tower." : heb ? "This one is yours." + (stap < r.n ? " Taking it back also takes back what comes after it." : "")
         : wissel ? "Tap again to swap for free." : stap > r.n + 1 ? "First get the step before it." : over < prijs ? "You need " + prijs + (prijs === 1 ? " crown." : " crowns.") : "Tap again to buy.");
+      if (kijk && heb) {                           // hoeveel kronen je terugkrijgt: deze stap en alles erna
+        const n = SMIDPRIJS.slice(stap - 1, r.n).reduce((a, q) => a + q, 0);
+        terug = maakKnop("Take back: " + n + (n === 1 ? " crown" : " crowns"), "", () => { geefTerug(rij, stap); geluid("munt"); werkSmidseBij(); }, "terugknop");
+      }
       vakken.append(k);
     };
     s.stappen.forEach((d, i) => vak(i + 1, "", d)); for (const top in s.top) vak(3, top, s.top[top]);
     if (tekst) {
-      const uit = maak("div", "", "smiduit"), p = maak("p", "", "smidtekst"); p.append(maak("b", kop2), tekst); uit.append(smidsTekening(rij, beeldje, true), p); el.append(uit);
+      const uit = maak("div", "", "smiduit"), p = maak("p", "", "smidtekst"); p.append(maak("b", kop2), tekst); if (terug) p.append(terug); uit.append(smidsTekening(rij, beeldje, true), p); el.append(uit);
     }
     return el;
   });
@@ -3367,7 +3591,7 @@ function werkSmidseBij() {
 
 function tikSmidse(naam, rij, stap, top, heb) {
   if (smidsKijk !== naam) smidsKijk = naam;                      // eerste tik: alleen uitleg
-  else if (heb) { geefTerug(rij, stap); geluid("munt"); }
+  else if (heb) return;                                          // al van jou: een tweede tik doet niets (1.5.3, D11)
   else if (smeed(rij, stap, top)) geluid("hamer");
   werkSmidseBij();
 }
@@ -3523,7 +3747,7 @@ requestAnimationFrame(beeld);
 document.addEventListener("DOMContentLoaded", () => document.fonts?.load('700 13px "Grenze Gotisch"').then(() => { if ($("landkaart")) $("landkaart").replaceWith(tekenLandkaart()); }).catch(() => {}));
 
 // Alleen voor de automatische tests en de proefspeler
-window.proef = { stap, bouw, verbeter, verkoop, blaasHoorn, kanHoorn, nieuwPotje, overdoen, gebruikKracht, verzetVlag, zetVijandOpWeg, waarden, raaktWeg, vlagPlek, naarScherm, plekOpWeg, dichtstbijOpWeg, maakCode, leesCode,
+window.proef = { stap, bouw, verbeter, kanGoud, GOUDEN, verkoop, blaasHoorn, kanHoorn, nieuwPotje, overdoen, gebruikKracht, verzetVlag, zetVijandOpWeg, waarden, raaktWeg, vlagPlek, naarScherm, plekOpWeg, dichtstbijOpWeg, maakCode, leesCode,
   get ROUTES() { return ROUTES; }, voortgang, afstandOp, isLoods, bouwWaarden, kantenVan, kwetsbaar, standVan, MIST,
   WEG, KAARTEN, TORENS, VIJANDEN, START, MUZIEK, hak, isBoom, zetKaart, kaartOpen, inDeLucht, looptempo, stapHelpers, toonhoogte,
   get WEGLENGTE() { return WEGLENGTE; }, get KAART() { return KAART; }, get GOLVEN() { return GOLVEN; }, STANDEN, KRACHTEN, TEKENTOREN, TEKENVIJAND,
