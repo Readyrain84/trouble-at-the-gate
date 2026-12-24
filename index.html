@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Trouble at the Gate, versie 1.5.3, 24 december 2026 -->
+<!-- Trouble at the Gate, versie 1.5.4, 24 december 2026 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -97,6 +97,7 @@ body{position:fixed; inset:0; display:flex; flex-direction:column; color:var(--i
 /* ---------- De keuzekring rond een bouwplek ---------- */
 .keuze{position:absolute; z-index:2; width:70px; height:70px; margin:-35px 0 0 -35px; border-radius:50%;
   background:var(--perkament); border:3px solid var(--inkt); text-align:center; cursor:pointer}
+.keuze{transition:opacity .15s}      /* rustig doorzichtig worden (1.5.4) */
 .keuze canvas{display:block; width:42px; height:42px; margin:0 auto -4px}
 .keuze span{font:700 18px/1 var(--sier)}
 .keuze.gekozen{background:var(--goud); border-color:var(--blauw); border-width:4px}
@@ -243,7 +244,7 @@ body{position:fixed; inset:0; display:flex; flex-direction:column; color:var(--i
    een bereik van 90 is bijvoorbeeld een kwart van de breedte.
    ==================================================================== */
 
-const VERSIE = "1.5.3";
+const VERSIE = "1.5.4";
 
 // --- Het potje ---
 const START = {
@@ -825,6 +826,13 @@ const DIEPTE = {
   verte: 1,               // hoe bleek het landschap bovenaan wordt, en hoe warm onderaan (L6)
   gloed: 1,               // hoe sterk vuur gloeit (L7)
   gloedMax: 16,           // hooguit zoveel gloeiende vuren tegelijk, zodat het spel soepel blijft
+};
+
+// --- De keuzekring (1.5.4, D13) --- na je eerste tik op een toren worden de andere knoppen doorzichtig, zodat je de gouden weg ziet.
+// 1 = helemaal zichtbaar, 0 = onzichtbaar. Ook doorzichtige knoppen kun je gewoon aantikken.
+const KRING = {
+  andere: 0.22,           // de torens die je niet hebt aangetikt
+  opDeWeg: 0.6,           // de gekozen toren, als zijn knop zelf op het gouden stuk weg staat
 };
 
 /* ====================================================================
@@ -3118,6 +3126,15 @@ function tikOpKeuze(soort) {
   else roep("Not enough gold, my liege.");
 }
 
+// Staat deze knop op een stuk weg dat de gekozen toren kan raken? (1.5.4, D13)
+function knopOpGoud(el) {
+  const s = bouwWaarden(kringKeuze, kringPlek), p = KAART.plekken[kringPlek], x = parseFloat(el.style.left), y = parseFloat(el.style.top);
+  return s.bereik > 0 && WEG.some(w => {
+    const d = afstandTussen(p[0], p[1], w[0], w[1]), [wx, wy] = naarScherm(w[0], w[1]);
+    return w[1] > -10 && d <= s.bereik && d >= (s.minimum || 0) && Math.hypot(wx - x, wy - y) < 35 + 12 * schaal;      // 35 = halve knop, 12 = bijna de halve weg
+  });
+}
+
 function werkKringBij() {
   for (const el of $("kring").children) {
     if (el.dataset.soort === "hak") {
@@ -3128,6 +3145,7 @@ function werkKringBij() {
     }
     const s = TORENS[el.dataset.soort], prijs = nieuweToren(el.dataset.soort).prijs, gekozen = el.dataset.soort === kringKeuze, teduur = G.goud < prijs, slot = !isVrij(el.dataset.soort), ver = !raaktWeg(kringPlek, el.dataset.soort), dicht = slot || ver;
     el.classList.toggle("gekozen", gekozen); el.classList.toggle("teduur", teduur); el.classList.toggle("dicht", dicht);
+    el.style.opacity = !kringKeuze ? "" : !gekozen ? KRING.andere : knopOpGoud(el) ? KRING.opDeWeg : 1;      // maak de gouden weg zichtbaar (D13)
     const t = slot ? "Locked" : ver ? "Too far" : gekozen && !teduur ? "Build" : String(prijs);
     if (el.lastChild.textContent !== t) { el.lastChild.textContent = t; el.setAttribute("aria-label", s.naam + ", " + prijs + " gold" + (slot ? ", locked" : ver ? ", too far from the road" : "")); }
   }
@@ -3747,7 +3765,7 @@ requestAnimationFrame(beeld);
 document.addEventListener("DOMContentLoaded", () => document.fonts?.load('700 13px "Grenze Gotisch"').then(() => { if ($("landkaart")) $("landkaart").replaceWith(tekenLandkaart()); }).catch(() => {}));
 
 // Alleen voor de automatische tests en de proefspeler
-window.proef = { stap, bouw, verbeter, kanGoud, GOUDEN, verkoop, blaasHoorn, kanHoorn, nieuwPotje, overdoen, gebruikKracht, verzetVlag, zetVijandOpWeg, waarden, raaktWeg, vlagPlek, naarScherm, plekOpWeg, dichtstbijOpWeg, maakCode, leesCode,
+window.proef = { KRING, stap, bouw, verbeter, kanGoud, GOUDEN, verkoop, blaasHoorn, kanHoorn, nieuwPotje, overdoen, gebruikKracht, verzetVlag, zetVijandOpWeg, waarden, raaktWeg, vlagPlek, naarScherm, plekOpWeg, dichtstbijOpWeg, maakCode, leesCode,
   get ROUTES() { return ROUTES; }, voortgang, afstandOp, isLoods, bouwWaarden, kantenVan, kwetsbaar, standVan, MIST,
   WEG, KAARTEN, TORENS, VIJANDEN, START, MUZIEK, hak, isBoom, zetKaart, kaartOpen, inDeLucht, looptempo, stapHelpers, toonhoogte,
   get WEGLENGTE() { return WEGLENGTE; }, get KAART() { return KAART; }, get GOLVEN() { return GOLVEN; }, STANDEN, KRACHTEN, TEKENTOREN, TEKENVIJAND,
